@@ -126,3 +126,5 @@
 {"ts": "2026-11-23T20:05:35Z", "terminal": "fernando-trabalho", "tool": "run_command", "decision": "allow", "latency_ms": 15.87, "rule": null}
 {"ts": "2026-11-23T20:05:42Z", "terminal": "fernando-trabalho", "tool": "run_command", "decision": "allow", "latency_ms": 94.16, "rule": null}
 {"ts": "2026-11-23T20:05:42Z", "terminal": "fernando-trabalho", "tool": "run_command", "decision": "allow", "latency_ms": 118.68, "rule": null}
+{"ts": "2026-11-23T20:05:56Z", "terminal": "fernando-trabalho", "tool": "run_command", "decision": "allow", "latency_ms": 18.19, "rule": null}
+{"ts": "2026-11-23T20:05:56Z", "terminal": "fernando-trabalho", "tool": "run_command", "decision": "allow", "latency_ms": 18.43, "rule": null}

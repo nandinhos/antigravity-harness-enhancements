@@ -33,12 +33,30 @@ DISPATCHER_VERSION = "0.9.4-ponytail"
 MAX_WRAPPER_DEPTH = 3
 
 # Localização e carregamento dos módulos do harness
-DEV_CEH_SCRIPTS = Path.home() / "projects" / "antigravity-clearer-engineering-harness" / "clearer-engineering" / "scripts"
 PLUGIN_CEH_SCRIPTS = Path.home() / ".gemini" / "config" / "plugins" / "clearer-engineering" / "scripts"
+
+
+def _resolve_ceh_scripts() -> Path:
+    """Resolve CEH scripts dir: CEH_PLUGIN_DIR(/scripts) -> installed plugin scripts."""
+    env_dir = os.environ.get("CEH_PLUGIN_DIR", "").strip()
+    if env_dir:
+        plugin_dir = Path(env_dir).expanduser()
+        if plugin_dir.is_dir():
+            scripts_dir = plugin_dir / "scripts"
+            return scripts_dir if scripts_dir.is_dir() else plugin_dir
+    return PLUGIN_CEH_SCRIPTS
+
+
+CEH_SCRIPTS = _resolve_ceh_scripts()
 HARNESS_DIR = Path.home() / ".gemini" / "config" / "hooks"
 LOCAL_HOOKS_DIR = Path(__file__).resolve().parent
 
-for p in (DEV_CEH_SCRIPTS, PLUGIN_CEH_SCRIPTS, HARNESS_DIR):
+_LOCAL_BIN = str(Path.home() / ".local" / "bin")
+if os.path.isdir(_LOCAL_BIN) and _LOCAL_BIN not in os.environ.get("PATH", "").split(os.pathsep):
+    _cur_path = os.environ.get("PATH", "")
+    os.environ["PATH"] = f"{_LOCAL_BIN}{os.pathsep}{_cur_path}" if _cur_path else _LOCAL_BIN
+
+for p in (HARNESS_DIR, CEH_SCRIPTS):
     if p.is_dir() and str(p) not in sys.path:
         sys.path.insert(0, str(p))
 
@@ -893,12 +911,18 @@ def evaluate_all(raw_input: str) -> Tuple[Optional[Dict[str, Any]], int]:
 
         try:
             import subprocess
+            cm_payload = {
+                "hook_event_name": "BeforeTool",
+                "cwd": normalized.cwd or os.getcwd(),
+                "tool_name": "run_shell_command",
+                "tool_input": {"command": cmd_to_route},
+            }
             proc = subprocess.run(
-                ["context-mode", "hook", "antigravity-cli", "pretooluse"],
-                input=raw_input,
+                ["context-mode", "hook", "--agent", "gemini"],
+                input=json.dumps(cm_payload),
                 capture_output=True,
                 text=True,
-                timeout=0.50
+                timeout=0.50,
             )
             if proc.stdout and proc.stdout.strip():
                 try:

@@ -71,17 +71,37 @@ if LOCAL_HOOKS_DIR.is_dir():
 _SAFETY_GATE_LOADED = False
 _SAFETY_GATE_AVAILABLE = False
 _SAFETY_GATE_ERROR = None
+_CEH_API_VERSION = None
+evaluate_hook_payload = None
 handle_hook_lifecycle = None
 evaluate_ceh = None
 
 
 def _ensure_safety_gate() -> bool:
-    global _SAFETY_GATE_LOADED, _SAFETY_GATE_AVAILABLE, _SAFETY_GATE_ERROR, handle_hook_lifecycle, evaluate_ceh
+    global _SAFETY_GATE_LOADED, _SAFETY_GATE_AVAILABLE, _SAFETY_GATE_ERROR
+    global _CEH_API_VERSION, evaluate_hook_payload, handle_hook_lifecycle, evaluate_ceh
     if _SAFETY_GATE_LOADED:
         return _SAFETY_GATE_AVAILABLE
     _SAFETY_GATE_LOADED = True
+    _SAFETY_GATE_ERROR = None
+    _CEH_API_VERSION = None
+    evaluate_hook_payload = None
+    handle_hook_lifecycle = None
+    evaluate_ceh = None
     try:
         import importlib
+        try:
+            _api = importlib.import_module("ceh_core.api")
+            _eval_payload = getattr(_api, "evaluate_hook_payload")
+            if not callable(_eval_payload):
+                raise AttributeError("ceh_core.api.evaluate_hook_payload is not callable")
+            evaluate_hook_payload = _eval_payload
+            _CEH_API_VERSION = getattr(_api, "API_VERSION", None)
+            _SAFETY_GATE_AVAILABLE = True
+            return True
+        except Exception:
+            pass
+
         _hc = importlib.import_module("hook_context")
         _engine = importlib.import_module("ceh_core.engine")
         handle_hook_lifecycle = getattr(_hc, "handle_hook_lifecycle")
@@ -874,7 +894,11 @@ def evaluate_all(raw_input: str) -> Tuple[Optional[Dict[str, Any]], int]:
             }
             if normalized.cwd is not None:
                 adapter_payload["cwd"] = normalized.cwd
-            resp_dict, exit_code = handle_hook_lifecycle(json.dumps(adapter_payload), evaluate_ceh)
+            raw_adapter_payload = json.dumps(adapter_payload)
+            if evaluate_hook_payload is not None:
+                resp_dict, exit_code = evaluate_hook_payload(raw_adapter_payload)
+            else:
+                resp_dict, exit_code = handle_hook_lifecycle(raw_adapter_payload, evaluate_ceh)
             dec = resp_dict.get("decision", "allow")
             if dec in ("deny", "ask"):
                 return resp_dict, 0

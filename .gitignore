@@ -6,4 +6,4 @@ __pycache__/
 .github/context-mode/
 context-mode/
 stats-pid-*.json
-
+*.egg-info/

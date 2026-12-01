@@ -1,0 +1,84 @@
+# EXPERIENCE.md — Registro de *Harnessing-Level Recursion*
+
+Registro canônico de hipóteses, evidências empíricas (`OBSERVED`), decisões de promoção/rejeição e gatilhos de revisão das otimizações do **Antigravity Harness Enhancements**.
+
+> **Regra de integridade:** cada entrada deve conter exclusivamente dados observados em medições, `CHANGELOG.md`, `README.md`, `HARNESS_DOCUMENTATION.md`, `telemetry_benchmark_report.json` ou relatórios do Probe. Campos sem registro histórico literal devem ser marcados explicitamente como `UNKNOWN`.
+
+---
+
+## Matriz Resumo
+
+| ID | Componente *Harness²* | Modelo/Versão testado | Status | Última revisão |
+| :--- | :--- | :--- | :--- | :--- |
+| **OPT-002** | `guardrails` / `execution environment` | `UNKNOWN (não registrado no CHANGELOG)` | `PROMOVIDO` | 2026-11-08 (`v3.0.0`) |
+| **OPT-003** | `guardrails` / `tool use` | `UNKNOWN (não registrado no CHANGELOG)` | `PROMOVIDO` *(evoluído por HOOK-OPT-03)* | 2026-11-08 (`v3.0.0`) |
+| **OPT-005** | `UNKNOWN` | `UNKNOWN (não registrado no CHANGELOG)` | `UNKNOWN (sem registro literal de ID)` | 2026-11-08 (`v3.0.0`) |
+| **HOOK-OPT-03** | `guardrails` / `tool use` | `UNKNOWN (não registrado no CHANGELOG)` | `PROMOVIDO` | 2026-11-14 (`v3.5.0`) |
+| **RULE-OPT-01** | `system prompt` / `rules` | `UNKNOWN (não registrado no CHANGELOG)` | `PROMOVIDO` | 2026-11-14 (`v3.4.0`) |
+
+---
+
+## Entradas Históricas Migradas
+
+### `OPT-002` — Scoped Execution Guard & Process Confinement
+- **ID:** `OPT-002`
+- **Hipótese:** Bloqueio determinístico pré-execução de varreduras recursivas abertas na raiz ou home (`find /`, `find ~`, `grep -r` sem `-maxdepth`), aliado a timeout de 30s com limpeza de árvore de processos (`os.killpg`), evita hangs síncronos do harness e elimina processos zumbis.
+- **Componente *Harness²*:** `guardrails` / `execution environment` (`hooks/scoped_execution_guard.py`, integrado ao `hooks/hooks_dispatcher.py`).
+- **Modelo/Versão testado:** `UNKNOWN (não registrado no CHANGELOG)` — aferido na bateria da release `v3.0.0` (2026-11-08).
+- **Evidência/Resultado (`OBSERVED`):**
+  - Fontes: `CHANGELOG.md` (`[3.0.0]`), `README.md`, `telemetry_benchmark_report.json` (`process_confinement_security`).
+  - Interceptação de varredura perigosa (`find ~`): de `180s` (hang síncrono do harness) para **`< 5 ms`** (`3.8 ms` em `telemetry_benchmark_report.json`).
+  - Timeout por subprocesso fixado em `30s` com limpeza via `os.killpg(os.getpgid(p.pid), signal.SIGTERM)`, reduzindo processos zumbis pós-timeout de `1 a 3` órfãos para **`0`**.
+- **Status:** `PROMOVIDO` (ativo em `hooks/scoped_execution_guard.py` desde `v3.0.0`).
+- **Gatilho de revisão:** Reavaliar caso o runtime do Antigravity passe a aplicar nativamente limites de profundidade e encerramento em árvore de processos (`killpg`) para comandos de varredura.
+
+### `OPT-003` — Smart Advisory Router (Allowlist Determinística em Memória)
+- **ID:** `OPT-003`
+- **Hipótese:** Desacoplar o `deny` genérico de `context-mode` para comandos de saída curta/delimitada ($\le 5\text{ KB}$) via `SAFE_NATIVE_ALLOWLIST` elimina ciclos *deny-and-retry*, reduzindo latência de sessão e número de *tool calls* sem falsos bloqueios.
+- **Componente *Harness²*:** `guardrails` / `tool use` (`hooks/context_mode_advisory_router.py` — Estágio 3.1 `SAFE_NATIVE_ALLOWLIST`).
+- **Modelo/Versão testado:** `UNKNOWN (não registrado no CHANGELOG)` — aferido na bateria da release `v3.0.0` (2026-11-08).
+- **Evidência/Resultado (`OBSERVED`):**
+  - Fontes: `CHANGELOG.md` (`[3.0.0]`), `README.md`, `telemetry_benchmark_report.json` (`short_output_workload_w1`).
+  - Latência média de sessão (W1 - saída curta): `52,1s` $\to$ **`27,9s` (`-46,4%`)**.
+  - Tool calls por sessão (W1): `3` chamadas (com *deny-and-retry*) $\to$ **`1` chamada direta (`-66,7%`)**.
+  - Falsos bloqueios em comandos seguros: `100%` (`false_denies_baseline: 1`) $\to$ **`0%` (`false_denies_enhanced: 0`)**.
+- **Status:** `PROMOVIDO` (ativo desde `v3.0.0`; estendido por `HOOK-OPT-03` na `v3.5.0`).
+- **Gatilho de revisão:** Reavaliar quando atualizações do `context-mode` ou do runtime do Antigravity deixarem de bloquear comandos curtos/delimitados nativamente.
+
+### `OPT-005` — Entrada Histórica sem Etiqueta Literal nos Documentos Locais
+- **ID:** `OPT-005`
+- **Hipótese:** `UNKNOWN` — o identificador `OPT-005` não consta literalmente em `CHANGELOG.md`, `README.md`, `HARNESS_DOCUMENTATION.md`, `telemetry_benchmark_report.json` ou no código-fonte deste repositório.
+- **Componente *Harness²*:** `UNKNOWN` (não atribuído a arquivo específico nos documentos locais).
+- **Modelo/Versão testado:** `UNKNOWN (não registrado no CHANGELOG)`.
+- **Evidência/Resultado (`OBSERVED`):**
+  - Ausência do identificador `OPT-005` confirmada por busca textual no repositório.
+  - Fatos históricos próximos documentados na mesma janela (`v2.0.0`–`v3.0.0`) **sem** etiqueta `OPT-005` explícita:
+    1. **Compressão de terminal via `rtk`** (`CHANGELOG.md` `[3.0.0]`, `README.md`, `telemetry_benchmark_report.json`): redução de `8.235` para `3.619` bytes (`-56,1%`) e de `127` para `31` linhas (`-75,6%`).
+    2. **Descontinuação do proxy Headroom** (`HARNESS_DOCUMENTATION.md`, linha 29): *"Headroom removido. O proxy CCR do Headroom só atende clientes Anthropic/OpenAI (não há rota Gemini) e foi descontinuado nesta metodologia."*
+- **Status:** `UNKNOWN (requer confirmação de mapeamento histórico)` — não inferir vínculo entre `OPT-005` e RTK/Headroom sem evidência explícita.
+- **Gatilho de revisão:** Verificar registro original do backlog que originou `OPT-005` e preencher hipótese, componente e evidência vinculados ao Probe.
+
+### `HOOK-OPT-03` — Elo 3 Reescrita Determinística `overwrite`
+- **ID:** `HOOK-OPT-03`
+- **Hipótese:** Reescrever comandos seguros porém verbosos diretamente em memória retornando `{"decision": "allow", "overwrite": {"CommandLine": ...}}` (via prefixo `rtk` quando disponível ou delimitador seguro como `-n 30 --oneline` / `| head -n 100`) elimina o turno extra causado por `deny`, preservando `exit code` nativo e blindagem contra flags de mutação.
+- **Componente *Harness²*:** `guardrails` / `tool use` (`hooks/context_mode_advisory_router.py::compute_deterministic_overwrite` + Elo 3 em `hooks/hooks_dispatcher.py` `v0.9.3-p0.1`).
+- **Modelo/Versão testado:** `UNKNOWN (não registrado no CHANGELOG)` — aferido na release `v3.5.0` (2026-11-14).
+- **Evidência/Resultado (`OBSERVED`):**
+  - Fontes: `CHANGELOG.md` (`[3.5.0]`), `README.md` (`v3.5`).
+  - Latência média em benchmark (`10/10 PASS` citado em `CHANGELOG.md`; `$N=1000$`, `OVW-02..07` citado em `README.md`): `239,38 ms` (`deny`, `2` turnos) $\to$ **`116,14 ms` (`allow + overwrite`, `1` turno)**, ganho de **`-51,5%`**.
+  - Integridade e segurança: `11/11 PASS` na suíte unitária e `55/55 PASS` na validação adversarial `P0.1`, incluindo blindagem de 3 bordas (pipes compostos, comandos destrutivos/mutantes e preservação estrita de delimitação).
+- **Status:** `PROMOVIDO` (ativo em `v3.5.0` / `hooks/hooks_dispatcher.py`).
+- **Gatilho de revisão:** Reavaliar se o runtime do Antigravity passar a comprimir saídas longas de shell nativamente ou alterar o schema de resposta `overwrite` em hooks `PreToolUse`.
+
+### `RULE-OPT-01` — Versionamento e Compactação *Lossless* de Regras `always_on`
+- **ID:** `RULE-OPT-01`
+- **Hipótese:** Versionar as regras globais `always_on` em `rules/` e remover duplicações/verbosidade de forma *lossless* (tanto em `rules/guardrails-safety.md` quanto no conjunto CEH) reduz a carga fixa de tokens por turno e elimina truncamento silencioso de `AGENTS.md`.
+- **Componente *Harness²*:** `system prompt` / `rules` (`rules/guardrails-safety.md`, `rules/macos-symlink-resolution.md` e sincronização via `bootstrap-workstation.sh`).
+- **Modelo/Versão testado:** `UNKNOWN (não registrado no CHANGELOG)` — aferido na execução `RUN-2026-11-14-RULE-OPT-01-ALWAYS-ON` (`v3.4.0`, 2026-11-14).
+- **Evidência/Resultado (`OBSERVED`):**
+  - Fontes: `CHANGELOG.md` (`[3.4.0]`), `README.md`.
+  - `rules/guardrails-safety.md`: reduzido de `3.465 B` para **`1.876 B` (`-45,86%`)** na `v3.4.0` (com atualização de referência de `guard_destructive.py` para `~/.gemini/config/hooks/hooks_dispatcher.py`), acompanhado de `rules/macos-symlink-resolution.md` (`1.310 B`).
+  - Conjunto total `always_on` (global + plugin CEH com `AGENTS.md`: `24.905 B` $\to$ `12.092 B`, `coding-policy.md`: `1.642 B`, `core-engineering.md`: `990 B`): caiu de **`40.079 bytes` para `22.798 bytes` (`-43,12%`)** por turno.
+  - Truncamento em `AGENTS.md` (`978 bytes` excedentes frente ao teto de `24.000 B`) zerado, preservando `32/32` cláusulas normativas obrigatórias e `138/138` no `ceh-doctor.sh --verify`.
+- **Status:** `PROMOVIDO` (ativo em `rules/` desde `v3.4.0`).
+- **Gatilho de revisão:** Reavaliar sempre que o orçamento combinado `always_on` aproximar-se do teto operacional (`22.000 B`), quando o Core incorporar/remover regras base ou quando novos modelos alterarem o teto de truncamento de instruções.

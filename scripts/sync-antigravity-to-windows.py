@@ -51,6 +51,8 @@ _COPY_CHUNK_SIZE = 64 * 1024
 _SQLITE_MAGIC = b"SQLite format 3\x00"
 # Absorve diferenca de resolucao temporal entre ext4 e NTFS/9P (2s)
 _NTFS_MTIME_TOLERANCE_NS = 2_000_000_000
+_SQLITE_BACKUP_TIMEOUT_SEC = 5.0
+_SQLITE_DONE = getattr(sqlite3, "SQLITE_DONE", 101)
 
 
 def safe_copy(src: Path, dst: Path, dry_run: bool = False) -> bool:
@@ -254,17 +256,39 @@ def _sqlite_db_signature(db_path: Path) -> Dict[str, Any]:
     }
 
 
-def _backup_sqlite_db(src_db: Path, dst_db: Path, dry_run: bool = False) -> bool:
+def _backup_sqlite_db(
+    src_db: Path,
+    dst_db: Path,
+    dry_run: bool = False,
+    *,
+    timeout_sec: Optional[float] = None,
+) -> bool:
     if dry_run:
         return True
     src_conn: Optional[sqlite3.Connection] = None
     dst_conn: Optional[sqlite3.Connection] = None
     existed_before = dst_db.exists()
+    effective_timeout = (
+        _SQLITE_BACKUP_TIMEOUT_SEC
+        if timeout_sec is None
+        else max(0.05, float(timeout_sec))
+    )
+    busy_step_timeout = min(effective_timeout, 0.25)
+    sleep_step = min(0.05, busy_step_timeout)
+    deadline = time.monotonic() + effective_timeout
+
+    def _progress(status: int, remaining: int, total: int) -> None:
+        if status != _SQLITE_DONE and time.monotonic() >= deadline:
+            raise TimeoutError(
+                f"SQLite backup deadline ({effective_timeout:.2f}s) exceeded "
+                f"(status={status}, remaining={remaining}/{total})"
+            )
+
     try:
         dst_db.parent.mkdir(parents=True, exist_ok=True)
-        src_conn = sqlite3.connect(src_db, timeout=10)
-        dst_conn = sqlite3.connect(dst_db, timeout=10)
-        src_conn.backup(dst_conn)
+        src_conn = sqlite3.connect(src_db, timeout=busy_step_timeout)
+        dst_conn = sqlite3.connect(dst_db, timeout=busy_step_timeout)
+        src_conn.backup(dst_conn, pages=100, sleep=sleep_step, progress=_progress)
         dst_conn.close()
         dst_conn = None
         src_conn.close()

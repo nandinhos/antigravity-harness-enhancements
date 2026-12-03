@@ -6,6 +6,7 @@ import json
 import os
 import sqlite3
 import tempfile
+import time
 import unittest
 from pathlib import Path
 from typing import Any, Dict, Iterator
@@ -548,6 +549,60 @@ class TestSyncAntigravityToWindows(unittest.TestCase):
             self.assertEqual(_query_one(conv_dst, "SELECT v FROM kv WHERE k='msg'"), ("novo-wsl",))
             self.assertEqual(_integrity_check(win_db), [("ok",)])
             self.assertEqual(_integrity_check(conv_dst), [("ok",)])
+
+    def test_t15_locked_destination_respects_backup_deadline_and_continues_sync(self) -> None:
+        with _sync_workspace(db_interval_sec=0) as (sync_mod, wsl_root, win_root, state_file):
+            wsl_db = wsl_root / "conversation_summaries.db"
+            win_db = win_root / "conversation_summaries.db"
+            note_src = wsl_root / "brain" / "conv-lock" / "note.md"
+            note_src.parent.mkdir(parents=True, exist_ok=True)
+            note_src.write_text("v1", encoding="utf-8")
+
+            _create_summaries_db(wsl_db, title="Inicial", wal=True)
+            first = sync_mod.repair_and_sync(full=False, dry_run=False, conversation_id="conv-lock")
+            self.assertTrue(first["db_copied"])
+            self.assertFalse(first["db_backup_failed"])
+
+            # Atualiza DB e artefato no WSL
+            wsl_conn = sqlite3.connect(wsl_db)
+            try:
+                wsl_conn.execute(
+                    "UPDATE conversation_summaries SET title = ? WHERE conversation_id = ?",
+                    ("Apos Lock", "conv-1"),
+                )
+                wsl_conn.commit()
+            finally:
+                wsl_conn.close()
+            note_src.write_text("v2", encoding="utf-8")
+
+            # Mantem transacao de escrita bloqueando o destino
+            locker = sqlite3.connect(win_db)
+            try:
+                locker.execute("PRAGMA journal_mode=WAL")
+                locker.execute("BEGIN IMMEDIATE")
+                with mock.patch.object(sync_mod, "_SQLITE_BACKUP_TIMEOUT_SEC", 0.4):
+                    t0 = time.monotonic()
+                    stats = sync_mod.repair_and_sync(full=False, dry_run=False, conversation_id="conv-lock")
+                    elapsed = time.monotonic() - t0
+                self.assertLess(elapsed, 2.5)
+                self.assertTrue(stats["db_backup_failed"])
+                self.assertFalse(stats["db_copied"])
+                # O restante dos artefatos e o estado devem continuar sendo processados
+                self.assertEqual((win_root / "brain" / "conv-lock" / "note.md").read_text(encoding="utf-8"), "v2")
+                self.assertTrue(state_file.is_file())
+            finally:
+                locker.rollback()
+                locker.close()
+
+            # Apos liberar o lock, o proximo sync conclui o backup normalmente
+            recovered = sync_mod.repair_and_sync(full=False, dry_run=False, conversation_id="conv-lock")
+            self.assertFalse(recovered["db_backup_failed"])
+            self.assertTrue(recovered["db_copied"])
+            self.assertEqual(
+                _query_one(win_db, "SELECT title FROM conversation_summaries WHERE conversation_id='conv-1'"),
+                ("Apos Lock",),
+            )
+            self.assertEqual(_integrity_check(win_db), [("ok",)])
 
 
 if __name__ == "__main__":

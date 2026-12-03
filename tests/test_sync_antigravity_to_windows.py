@@ -480,6 +480,75 @@ class TestSyncAntigravityToWindows(unittest.TestCase):
             self.assertEqual(_integrity_check(win_root / "conversation_summaries.db"), [("ok",)])
             self.assertEqual(_integrity_check(win_root / "conversations" / "conv-13.db"), [("ok",)])
 
+    def test_t14_destination_active_wal_does_not_revert_or_shadow_backup(self) -> None:
+        with _sync_workspace(db_interval_sec=0) as (sync_mod, wsl_root, win_root, _):
+            wsl_db = wsl_root / "conversation_summaries.db"
+            win_db = win_root / "conversation_summaries.db"
+            conv_src = wsl_root / "conversations" / "conv-win-wal.db"
+            conv_dst = win_root / "conversations" / "conv-win-wal.db"
+
+            _create_summaries_db(wsl_db, title="Inicial WSL", wal=True)
+            _create_conv_db(conv_src, "msg", "inicial-wsl", wal=True)
+            first = sync_mod.repair_and_sync(full=False, dry_run=False, conversation_id="conv-win-wal")
+            self.assertTrue(first["db_copied"])
+
+            # Simula app Windows mantendo conexao aberta em WAL com commit pendente no -wal do destino
+            win_sum_conn = sqlite3.connect(win_db)
+            win_conv_conn = sqlite3.connect(conv_dst)
+            try:
+                win_sum_conn.execute("PRAGMA journal_mode=WAL")
+                win_sum_conn.execute("PRAGMA wal_autocheckpoint=0")
+                win_sum_conn.execute(
+                    "UPDATE conversation_summaries SET title = ? WHERE conversation_id = ?",
+                    ("Valor Antigo Windows", "conv-1"),
+                )
+                win_sum_conn.commit()
+
+                win_conv_conn.execute("PRAGMA journal_mode=WAL")
+                win_conv_conn.execute("PRAGMA wal_autocheckpoint=0")
+                win_conv_conn.execute("INSERT OR REPLACE INTO kv (k, v) VALUES (?, ?)", ("msg", "antigo-win"))
+                win_conv_conn.commit()
+
+                # Atualiza origem no WSL e sincroniza enquanto WAL no destino esta ativo
+                wsl_sum_conn = sqlite3.connect(wsl_db)
+                wsl_conv_conn = sqlite3.connect(conv_src)
+                try:
+                    wsl_sum_conn.execute(
+                        "UPDATE conversation_summaries SET title = ? WHERE conversation_id = ?",
+                        ("Valor Novo WSL", "conv-1"),
+                    )
+                    wsl_sum_conn.commit()
+                    wsl_conv_conn.execute("INSERT OR REPLACE INTO kv (k, v) VALUES (?, ?)", ("msg", "novo-wsl"))
+                    wsl_conv_conn.commit()
+                finally:
+                    wsl_sum_conn.close()
+                    wsl_conv_conn.close()
+
+                stats = sync_mod.repair_and_sync(full=False, dry_run=False, conversation_id="conv-win-wal")
+                self.assertTrue(stats["db_copied"])
+                self.assertFalse(stats["db_backup_failed"])
+                self.assertEqual(stats["files_copied"], 1)
+
+                # Novo leitor no destino deve enxergar imediatamente os dados do WSL
+                self.assertEqual(
+                    _query_one(win_db, "SELECT title FROM conversation_summaries WHERE conversation_id='conv-1'"),
+                    ("Valor Novo WSL",),
+                )
+                self.assertEqual(_query_one(conv_dst, "SELECT v FROM kv WHERE k='msg'"), ("novo-wsl",))
+            finally:
+                # Fecha as conexoes antigas no destino (dispara checkpoint no fechamento)
+                win_sum_conn.close()
+                win_conv_conn.close()
+
+            # Apos fechamento/checkpoint da conexao antiga, novo valor deve permanecer intacto e integro
+            self.assertEqual(
+                _query_one(win_db, "SELECT title FROM conversation_summaries WHERE conversation_id='conv-1'"),
+                ("Valor Novo WSL",),
+            )
+            self.assertEqual(_query_one(conv_dst, "SELECT v FROM kv WHERE k='msg'"), ("novo-wsl",))
+            self.assertEqual(_integrity_check(win_db), [("ok",)])
+            self.assertEqual(_integrity_check(conv_dst), [("ok",)])
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

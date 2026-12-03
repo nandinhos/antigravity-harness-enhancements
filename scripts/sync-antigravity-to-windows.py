@@ -16,7 +16,6 @@ import os
 import re
 import sqlite3
 import sys
-import tempfile
 import time
 from pathlib import Path
 from typing import Any, Dict, Optional
@@ -259,23 +258,43 @@ def _backup_sqlite_db(src_db: Path, dst_db: Path, dry_run: bool = False) -> bool
     if dry_run:
         return True
     src_conn: Optional[sqlite3.Connection] = None
-    tmp_conn: Optional[sqlite3.Connection] = None
+    dst_conn: Optional[sqlite3.Connection] = None
+    existed_before = dst_db.exists()
     try:
-        with tempfile.TemporaryDirectory(prefix="agy_sqlite_bak_") as tmp_dir:
-            tmp_db = Path(tmp_dir) / src_db.name
-            src_conn = sqlite3.connect(src_db, timeout=10)
-            tmp_conn = sqlite3.connect(tmp_db, timeout=10)
-            src_conn.backup(tmp_conn)
-            tmp_conn.close()
-            tmp_conn = None
-            src_conn.close()
-            src_conn = None
-            return safe_copy(tmp_db, dst_db, dry_run=False)
+        dst_db.parent.mkdir(parents=True, exist_ok=True)
+        src_conn = sqlite3.connect(src_db, timeout=10)
+        dst_conn = sqlite3.connect(dst_db, timeout=10)
+        src_conn.backup(dst_conn)
+        dst_conn.close()
+        dst_conn = None
+        src_conn.close()
+        src_conn = None
+        return True
     except Exception as e:
         print(f"Aviso backup SQLite {src_db.name} -> {dst_db.name}: {e}", file=sys.stderr)
+        for conn in (dst_conn, src_conn):
+            if conn is not None:
+                try:
+                    conn.rollback()
+                except Exception:
+                    pass
+                try:
+                    conn.close()
+                except Exception:
+                    pass
+        dst_conn = None
+        src_conn = None
+        if not existed_before:
+            for sidecar in ("", "-wal", "-shm"):
+                candidate = dst_db.with_name(f"{dst_db.name}{sidecar}")
+                try:
+                    if candidate.exists():
+                        candidate.unlink()
+                except Exception:
+                    pass
         return False
     finally:
-        for conn in (tmp_conn, src_conn):
+        for conn in (dst_conn, src_conn):
             if conn is not None:
                 try:
                     conn.close()

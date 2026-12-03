@@ -298,6 +298,39 @@ class TestHooksDispatcherContract(unittest.TestCase):
         self.assertGreater(len(rules_bytes), 0)
         self.assertLessEqual(len(rules_bytes), 1000)
 
+    def test_js_spawn_array_args_respect_quoted_delimiters(self) -> None:
+        with load_isolated_dispatcher() as hd:
+            def _eval_js(code_str: str):
+                payload = json.dumps({
+                    "hook_event_name": "PreToolUse",
+                    "cwd": "/tmp/fake-workspace",
+                    "workspacePaths": ["/tmp/fake-workspace"],
+                    "toolCall": {
+                        "name": "ctx_execute",
+                        "args": {"language": "javascript", "code": code_str},
+                    },
+                })
+                return hd.evaluate_all(payload)
+
+            for safe_js in (
+                'require("child_process").spawnSync("printf", ["%s", "a,b"])',
+                'require("child_process").spawnSync("grep", ["[a-z]", "file.txt"])',
+                'require("child_process").spawnSync("printf", ["\\"a,b]\\"", "ok"])',
+            ):
+                resp, code = _eval_js(safe_js)
+                self.assertEqual((resp, code), (None, 0), f"Falhou para JS seguro: {safe_js}")
+
+            resp_deny, code_deny = _eval_js('require("child_process").spawnSync("rm", ["-rf", "/"])')
+            self.assertEqual(code_deny, 0)
+            self.assertIsNotNone(resp_deny)
+            self.assertEqual(resp_deny.get("decision"), "deny")
+
+            resp_uninsp, code_uninsp = _eval_js('require("child_process").spawnSync("rm", ["-rf", target])')
+            self.assertEqual(code_uninsp, 0)
+            self.assertIsNotNone(resp_uninsp)
+            self.assertEqual(resp_uninsp.get("decision"), "deny")
+            self.assertIn("UNINSPECTABLE", resp_uninsp.get("reason", ""))
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -457,6 +457,60 @@ def _extract_js_static_literal(arg_expr: str) -> Tuple[Optional[str], Optional[s
     return None, "Argumento dinâmico ou não-literal em JavaScript sem sandbox."
 
 
+def _parse_js_static_array_args(after_comma: str) -> Tuple[Optional[List[str]], Optional[str]]:
+    """
+    Faz parsing de um array literal JS (ex: `["%s", "a,b", "[x]"]`) respeitando aspas e escapes,
+    reconhecendo `,`, `[` e `]` apenas fora de strings literais.
+    """
+    if not after_comma.startswith("["):
+        return None, "Array de argumentos malformado em chamada de processo JavaScript."
+
+    items: List[str] = []
+    buf: List[str] = []
+    quote: Optional[str] = None
+    escaped = False
+    i = 1
+    n = len(after_comma)
+    while i < n:
+        ch = after_comma[i]
+        if quote is not None:
+            buf.append(ch)
+            if escaped:
+                escaped = False
+            elif ch == "\\":
+                escaped = True
+            elif ch == quote:
+                quote = None
+        else:
+            if ch in ("'", '"', "`"):
+                quote = ch
+                buf.append(ch)
+            elif ch == "[":
+                return None, "Array de argumentos aninhado ou não-literal em chamada de processo JavaScript."
+            elif ch == ",":
+                token = "".join(buf).strip()
+                if not token:
+                    return None, "Array de argumentos com item vazio em chamada de processo JavaScript."
+                lit, _ = _extract_js_static_literal(token)
+                if lit is None:
+                    return None, "Array de argumentos com item dinâmico em chamada de processo JavaScript."
+                items.append(lit)
+                buf = []
+            elif ch == "]":
+                token = "".join(buf).strip()
+                if token:
+                    lit, _ = _extract_js_static_literal(token)
+                    if lit is None:
+                        return None, "Array de argumentos com item dinâmico em chamada de processo JavaScript."
+                    items.append(lit)
+                return items, None
+            else:
+                buf.append(ch)
+        i += 1
+
+    return None, "Array de argumentos malformado em chamada de processo JavaScript."
+
+
 def inspect_javascript_code(code_str: str) -> Tuple[str, Optional[str]]:
     """
     Inspeção estática de código JavaScript / Node.js / Bun (fail-closed em chamadas dinâmicas).
@@ -482,18 +536,10 @@ def inspect_javascript_code(code_str: str) -> Tuple[str, Optional[str]]:
         if tail.startswith(","):
             after_comma = tail[1:].lstrip()
             if after_comma.startswith("["):
-                arr_end = after_comma.find("]")
-                if arr_end == -1:
-                    return "UNINSPECTABLE", "Array de argumentos malformado em chamada de processo JavaScript."
-                arr_body = after_comma[1:arr_end].strip()
-                if arr_body:
-                    arr_parts = [p.strip() for p in arr_body.split(",") if p.strip()]
-                    decoded_parts = []
-                    for part in arr_parts:
-                        lit, _ = _extract_js_static_literal(part)
-                        if lit is None:
-                            return "UNINSPECTABLE", "Array de argumentos com item dinâmico em chamada de processo JavaScript."
-                        decoded_parts.append(lit)
+                decoded_parts, arr_err = _parse_js_static_array_args(after_comma)
+                if arr_err is not None or decoded_parts is None:
+                    return "UNINSPECTABLE", arr_err or "Array de argumentos inválido em chamada de processo JavaScript."
+                if decoded_parts:
                     full_cmd = f"{cmd_literal} {' '.join(decoded_parts)}"
 
         for pattern, reason in HARD_BLOCK_PATTERNS:

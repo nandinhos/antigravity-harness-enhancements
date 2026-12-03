@@ -10,11 +10,13 @@ Sincronizador e Reparador de Metadados Antigravity (WSL -> Windows) — Otimizad
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import os
 import re
 import sqlite3
 import sys
+import tempfile
 import time
 from pathlib import Path
 from typing import Any, Dict, Optional
@@ -46,22 +48,33 @@ PROJECT_MAP = {
 }
 
 _SAFE_CONV_ID_RE = re.compile(r"^[A-Za-z0-9._-]+$")
+_COPY_CHUNK_SIZE = 64 * 1024
+_SQLITE_MAGIC = b"SQLite format 3\x00"
+# Absorve diferenca de resolucao temporal entre ext4 e NTFS/9P (2s)
+_NTFS_MTIME_TOLERANCE_NS = 2_000_000_000
 
 
 def safe_copy(src: Path, dst: Path, dry_run: bool = False) -> bool:
     if dry_run:
         return True
+    tmp_dst = dst.with_name(f".{dst.name}.tmp.{os.getpid()}")
     try:
         dst.parent.mkdir(parents=True, exist_ok=True)
         with open(src, "rb") as fsrc:
-            with open(dst, "wb") as fdst:
+            with open(tmp_dst, "wb") as fdst:
                 while True:
-                    chunk = fsrc.read(64 * 1024)
+                    chunk = fsrc.read(_COPY_CHUNK_SIZE)
                     if not chunk:
                         break
                     fdst.write(chunk)
+        os.replace(tmp_dst, dst)
         return True
     except Exception as e:
+        try:
+            if tmp_dst.exists():
+                tmp_dst.unlink()
+        except Exception:
+            pass
         print(f"Aviso safe_copy {src.name} -> {dst.name}: {e}", file=sys.stderr)
         return False
 
@@ -183,15 +196,201 @@ def _repair_wsl_db_if_needed(wsl_root: Path, wsl_db: Path, dry_run: bool) -> Dic
     return metrics
 
 
-def _sync_single_file_if_changed(src: Path, dst: Path, dry_run: bool) -> bool:
+def _files_differ(src: Path, dst: Path) -> bool:
+    try:
+        with open(src, "rb") as fsrc, open(dst, "rb") as fdst:
+            while True:
+                c1 = fsrc.read(_COPY_CHUNK_SIZE)
+                c2 = fdst.read(_COPY_CHUNK_SIZE)
+                if c1 != c2:
+                    return True
+                if not c1:
+                    return False
+    except Exception:
+        return True
+
+
+def _sha256_file(path: Path) -> str:
+    digest = hashlib.sha256()
+    with open(path, "rb") as f:
+        while True:
+            chunk = f.read(_COPY_CHUNK_SIZE)
+            if not chunk:
+                break
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def _is_sqlite_file(path: Path) -> bool:
+    try:
+        with open(path, "rb") as f:
+            return f.read(len(_SQLITE_MAGIC)) == _SQLITE_MAGIC
+    except Exception:
+        return False
+
+
+def _sqlite_db_signature(db_path: Path) -> Dict[str, Any]:
+    st = db_path.stat()
+    wal_path = db_path.with_name(f"{db_path.name}-wal")
+    wal_exists = wal_path.is_file()
+    wal_size = 0
+    wal_mtime_ns = 0
+    wal_sha256 = ""
+    if wal_exists:
+        try:
+            wst = wal_path.stat()
+            wal_size = wst.st_size
+            wal_mtime_ns = wst.st_mtime_ns
+            if wal_size > 0:
+                wal_sha256 = _sha256_file(wal_path)
+        except Exception:
+            wal_sha256 = "READ_ERROR"
+    return {
+        "db_size": st.st_size,
+        "db_mtime_ns": st.st_mtime_ns,
+        "wal_exists": wal_exists,
+        "wal_size": wal_size,
+        "wal_mtime_ns": wal_mtime_ns,
+        "wal_sha256": wal_sha256,
+    }
+
+
+def _backup_sqlite_db(src_db: Path, dst_db: Path, dry_run: bool = False) -> bool:
+    if dry_run:
+        return True
+    src_conn: Optional[sqlite3.Connection] = None
+    tmp_conn: Optional[sqlite3.Connection] = None
+    try:
+        with tempfile.TemporaryDirectory(prefix="agy_sqlite_bak_") as tmp_dir:
+            tmp_db = Path(tmp_dir) / src_db.name
+            src_conn = sqlite3.connect(src_db, timeout=10)
+            tmp_conn = sqlite3.connect(tmp_db, timeout=10)
+            src_conn.backup(tmp_conn)
+            tmp_conn.close()
+            tmp_conn = None
+            src_conn.close()
+            src_conn = None
+            return safe_copy(tmp_db, dst_db, dry_run=False)
+    except Exception as e:
+        print(f"Aviso backup SQLite {src_db.name} -> {dst_db.name}: {e}", file=sys.stderr)
+        return False
+    finally:
+        for conn in (tmp_conn, src_conn):
+            if conn is not None:
+                try:
+                    conn.close()
+                except Exception:
+                    pass
+
+
+def _sync_single_file_if_changed(
+    src: Path,
+    dst: Path,
+    dry_run: bool,
+    *,
+    file_cache: Optional[Dict[str, Any]] = None,
+    cache_key: Optional[str] = None,
+    force_content_check: bool = False,
+) -> bool:
     if not src.is_file():
         return False
     try:
-        if not dst.exists() or src.stat().st_size != dst.stat().st_size:
-            return safe_copy(src, dst, dry_run=dry_run)
+        src_st = src.stat()
+        if not dst.exists():
+            ok = safe_copy(src, dst, dry_run=dry_run)
+            if ok and not dry_run and file_cache is not None and cache_key:
+                dst_st = dst.stat()
+                file_cache[cache_key] = {
+                    "size": src_st.st_size,
+                    "src_mtime_ns": src_st.st_mtime_ns,
+                    "dst_mtime_ns": dst_st.st_mtime_ns,
+                }
+            return ok
+
+        dst_st = dst.stat()
+        if src_st.st_size != dst_st.st_size:
+            ok = safe_copy(src, dst, dry_run=dry_run)
+            if ok and not dry_run and file_cache is not None and cache_key:
+                dst_st_after = dst.stat()
+                file_cache[cache_key] = {
+                    "size": src_st.st_size,
+                    "src_mtime_ns": src_st.st_mtime_ns,
+                    "dst_mtime_ns": dst_st_after.st_mtime_ns,
+                }
+            return ok
+
+        if not force_content_check and file_cache is not None and cache_key and cache_key in file_cache:
+            cached = file_cache[cache_key]
+            if (
+                isinstance(cached, dict)
+                and cached.get("size") == src_st.st_size
+                and cached.get("src_mtime_ns") == src_st.st_mtime_ns
+                and abs(dst_st.st_mtime_ns - int(cached.get("dst_mtime_ns", -1))) <= _NTFS_MTIME_TOLERANCE_NS
+            ):
+                return False
+
+        if _files_differ(src, dst):
+            ok = safe_copy(src, dst, dry_run=dry_run)
+            if ok and not dry_run and file_cache is not None and cache_key:
+                dst_st_after = dst.stat()
+                file_cache[cache_key] = {
+                    "size": src_st.st_size,
+                    "src_mtime_ns": src_st.st_mtime_ns,
+                    "dst_mtime_ns": dst_st_after.st_mtime_ns,
+                }
+            return ok
+
+        if not dry_run and file_cache is not None and cache_key:
+            file_cache[cache_key] = {
+                "size": src_st.st_size,
+                "src_mtime_ns": src_st.st_mtime_ns,
+                "dst_mtime_ns": dst_st.st_mtime_ns,
+            }
+        return False
     except Exception:
         return False
-    return False
+
+
+def _sync_sqlite_file_if_changed(
+    src_db: Path,
+    dst_db: Path,
+    dry_run: bool,
+    *,
+    db_cache: Optional[Dict[str, Any]] = None,
+    cache_key: Optional[str] = None,
+    force_content_check: bool = False,
+    stats: Optional[Dict[str, Any]] = None,
+) -> bool:
+    if not src_db.is_file():
+        return False
+    if not _is_sqlite_file(src_db):
+        return _sync_single_file_if_changed(
+            src_db,
+            dst_db,
+            dry_run,
+            file_cache=db_cache,
+            cache_key=cache_key,
+            force_content_check=force_content_check,
+        )
+    try:
+        sig = _sqlite_db_signature(src_db)
+        cached = db_cache.get(cache_key) if isinstance(db_cache, dict) and cache_key else None
+        needs_sync = (not dst_db.exists()) or (sig != cached)
+        if not needs_sync and force_content_check:
+            needs_sync = bool(sig["wal_exists"] or _files_differ(src_db, dst_db))
+        if not needs_sync:
+            return False
+
+        ok = _backup_sqlite_db(src_db, dst_db, dry_run=dry_run)
+        if not ok:
+            if stats is not None:
+                stats["db_backup_failed"] = True
+            return False
+        if not dry_run and db_cache is not None and cache_key:
+            db_cache[cache_key] = sig
+        return True
+    except Exception:
+        return False
 
 
 def repair_and_sync(full: bool = False, dry_run: bool = False, conversation_id: str = "") -> Dict[str, Any]:
@@ -207,6 +406,7 @@ def repair_and_sync(full: bool = False, dry_run: bool = False, conversation_id: 
     stats: Dict[str, Any] = {
         "mode": "skipped",
         "db_copied": False,
+        "db_backup_failed": False,
         "proto_copied": False,
         "files_copied": 0,
         "ninep_stats": 0,
@@ -225,36 +425,42 @@ def repair_and_sync(full: bool = False, dry_run: bool = False, conversation_id: 
     db_interval_sec = int(os.environ.get("AGY_WIN_SYNC_DB_INTERVAL_SEC", "300"))
     full_interval_sec = int(os.environ.get("AGY_WIN_SYNC_FULL_INTERVAL_SEC", "3600"))
     state = _load_state(state_file)
+    file_cache = state.setdefault("file_signatures", {})
+    if not isinstance(file_cache, dict):
+        file_cache = {}
+        state["file_signatures"] = file_cache
+    db_cache = state.setdefault("sqlite_signatures", {})
+    if not isinstance(db_cache, dict):
+        db_cache = {}
+        state["sqlite_signatures"] = db_cache
 
     # 1. Reparar no banco do WSL somente se houver registros pendentes
     db_info = _repair_wsl_db_if_needed(wsl_root, wsl_db, dry_run=dry_run)
     stats.update(db_info)
 
-    # 2. Backup do conversation_summaries.db apenas quando alterado + intervalo respeitado (ou --full)
+    # 2. Backup do conversation_summaries.db considerando WAL + intervalo (sem fallback unsafe)
     if wsl_db.exists():
-        db_st = wsl_db.stat()
-        db_changed = (
-            db_st.st_mtime_ns != state.get("last_db_mtime_ns")
-            or db_st.st_size != state.get("last_db_size")
-        )
+        db_sig = _sqlite_db_signature(wsl_db)
+        prev_sig = state.get("last_db_signature")
+        db_changed = (prev_sig != db_sig) or (not win_db.exists())
         db_due = (now - float(state.get("last_db_sync_ts", 0))) >= db_interval_sec
-        if full or (db_changed and db_due) or not state.get("last_db_sync_ts"):
-            if not dry_run:
-                try:
-                    src_conn = sqlite3.connect(wsl_db, timeout=10)
-                    dst_conn = sqlite3.connect(win_db, timeout=10)
-                    src_conn.backup(dst_conn)
-                    dst_conn.close()
-                    src_conn.close()
-                except Exception as e:
-                    print(f"Fallback para safe_copy do DB: {e}", file=sys.stderr)
-                    safe_copy(wsl_db, win_db)
-            state["last_db_sync_ts"] = now
-            state["last_db_mtime_ns"] = db_st.st_mtime_ns
-            state["last_db_size"] = db_st.st_size
-            stats["db_copied"] = True
+        if full:
+            should_backup_db = db_changed or bool(db_sig["wal_exists"]) or _files_differ(wsl_db, win_db)
+        else:
+            should_backup_db = (not state.get("last_db_sync_ts")) or (db_changed and db_due)
 
-    # 3. Sincronizar agyhub_summaries_proto.pb via assinatura em cache ext4
+        if should_backup_db:
+            backup_ok = _backup_sqlite_db(wsl_db, win_db, dry_run=dry_run)
+            if backup_ok:
+                state["last_db_sync_ts"] = now
+                state["last_db_signature"] = db_sig
+                state["last_db_mtime_ns"] = db_sig["db_mtime_ns"]
+                state["last_db_size"] = db_sig["db_size"]
+                stats["db_copied"] = True
+            else:
+                stats["db_backup_failed"] = True
+
+    # 3. Sincronizar agyhub_summaries_proto.pb via assinatura em cache ext4 + conteudo
     wsl_proto = wsl_root / "agyhub_summaries_proto.pb"
     win_proto = win_root / "agyhub_summaries_proto.pb"
     if wsl_proto.exists():
@@ -262,12 +468,23 @@ def repair_and_sync(full: bool = False, dry_run: bool = False, conversation_id: 
         proto_changed = (
             p_st.st_mtime_ns != state.get("last_proto_mtime_ns")
             or p_st.st_size != state.get("last_proto_size")
+            or not win_proto.exists()
         )
-        if full or proto_changed or not state.get("last_proto_mtime_ns"):
-            if safe_copy(wsl_proto, win_proto, dry_run=dry_run):
+        if proto_changed or full:
+            if _sync_single_file_if_changed(
+                wsl_proto,
+                win_proto,
+                dry_run=dry_run,
+                file_cache=file_cache,
+                cache_key="agyhub_summaries_proto.pb",
+                force_content_check=full,
+            ):
                 state["last_proto_mtime_ns"] = p_st.st_mtime_ns
                 state["last_proto_size"] = p_st.st_size
                 stats["proto_copied"] = True
+            elif not dry_run:
+                state["last_proto_mtime_ns"] = p_st.st_mtime_ns
+                state["last_proto_size"] = p_st.st_size
 
     # 4. Fast-path O(1) por conversationId vs Sweep completo (intervalo de 1h ou --full)
     conv_id = conversation_id.strip()
@@ -279,13 +496,28 @@ def repair_and_sync(full: bool = False, dry_run: bool = False, conversation_id: 
         ann_src = wsl_root / "annotations" / f"{conv_id}.pbtxt"
         if ann_src.is_file():
             stats["ninep_stats"] += 1
-            if _sync_single_file_if_changed(ann_src, win_root / "annotations" / ann_src.name, dry_run):
+            if _sync_single_file_if_changed(
+                ann_src,
+                win_root / "annotations" / ann_src.name,
+                dry_run,
+                file_cache=file_cache,
+                cache_key=f"annotations/{ann_src.name}",
+                force_content_check=False,
+            ):
                 stats["files_copied"] += 1
 
         conv_src = wsl_root / "conversations" / f"{conv_id}.db"
         if conv_src.is_file():
             stats["ninep_stats"] += 1
-            if _sync_single_file_if_changed(conv_src, win_root / "conversations" / conv_src.name, dry_run):
+            if _sync_sqlite_file_if_changed(
+                conv_src,
+                win_root / "conversations" / conv_src.name,
+                dry_run,
+                db_cache=db_cache,
+                cache_key=f"conversations/{conv_src.name}",
+                force_content_check=False,
+                stats=stats,
+            ):
                 stats["files_copied"] += 1
 
         brain_src = wsl_root / "brain" / conv_id
@@ -293,7 +525,14 @@ def repair_and_sync(full: bool = False, dry_run: bool = False, conversation_id: 
             for item in brain_src.iterdir():
                 if item.is_file() and item.suffix.lower() in (".md", ".html"):
                     stats["ninep_stats"] += 1
-                    if _sync_single_file_if_changed(item, win_root / "brain" / conv_id / item.name, dry_run):
+                    if _sync_single_file_if_changed(
+                        item,
+                        win_root / "brain" / conv_id / item.name,
+                        dry_run,
+                        file_cache=file_cache,
+                        cache_key=f"brain/{conv_id}/{item.name}",
+                        force_content_check=False,
+                    ):
                         stats["files_copied"] += 1
     else:
         stats["mode"] = "full_sweep"
@@ -304,7 +543,14 @@ def repair_and_sync(full: bool = False, dry_run: bool = False, conversation_id: 
         if wsl_ann.exists():
             for f in wsl_ann.glob("*.pbtxt"):
                 stats["ninep_stats"] += 1
-                if _sync_single_file_if_changed(f, win_ann / f.name, dry_run):
+                if _sync_single_file_if_changed(
+                    f,
+                    win_ann / f.name,
+                    dry_run,
+                    file_cache=file_cache,
+                    cache_key=f"annotations/{f.name}",
+                    force_content_check=True,
+                ):
                     stats["files_copied"] += 1
 
         wsl_conv = wsl_root / "conversations"
@@ -314,7 +560,15 @@ def repair_and_sync(full: bool = False, dry_run: bool = False, conversation_id: 
         if wsl_conv.exists():
             for f in wsl_conv.glob("*.db"):
                 stats["ninep_stats"] += 1
-                if _sync_single_file_if_changed(f, win_conv / f.name, dry_run):
+                if _sync_sqlite_file_if_changed(
+                    f,
+                    win_conv / f.name,
+                    dry_run,
+                    db_cache=db_cache,
+                    cache_key=f"conversations/{f.name}",
+                    force_content_check=True,
+                    stats=stats,
+                ):
                     stats["files_copied"] += 1
 
         wsl_brain = wsl_root / "brain"
@@ -328,7 +582,14 @@ def repair_and_sync(full: bool = False, dry_run: bool = False, conversation_id: 
                     for item in conv_dir.iterdir():
                         if item.is_file() and item.suffix.lower() in (".md", ".html"):
                             stats["ninep_stats"] += 1
-                            if _sync_single_file_if_changed(item, dst_conv / item.name, dry_run):
+                            if _sync_single_file_if_changed(
+                                item,
+                                dst_conv / item.name,
+                                dry_run,
+                                file_cache=file_cache,
+                                cache_key=f"brain/{conv_dir.name}/{item.name}",
+                                force_content_check=True,
+                            ):
                                 stats["files_copied"] += 1
         state["last_full_sweep_ts"] = now
 

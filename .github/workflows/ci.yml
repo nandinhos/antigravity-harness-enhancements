@@ -29,11 +29,11 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Compile hook modules
-        run: python3 -m py_compile hooks/hooks_dispatcher.py hooks/context_mode_advisory_router.py hooks/scoped_execution_guard.py
+      - name: Compile hook and sync modules
+        run: python3 -m py_compile hooks/hooks_dispatcher.py hooks/context_mode_advisory_router.py hooks/scoped_execution_guard.py scripts/sync-antigravity-to-windows.py
 
       - name: Check guardrails-safety.md byte budget
         run: test "$(wc -c < rules/guardrails-safety.md)" -le 1000
 
-      - name: Run contract tests
-        run: uv run --extra dev pytest tests/test_hooks_dispatcher_contract.py -v
+      - name: Run contract and sync regression tests
+        run: uv run --extra dev pytest tests/ -v

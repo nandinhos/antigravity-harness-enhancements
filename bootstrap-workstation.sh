@@ -310,29 +310,13 @@ new_hooks["unified-guardrails-dispatcher"] = {
     ]
 }
 
-# PostToolUse (indexação e compressão Context-Mode)
-new_hooks["context-mode-guard"] = {
-    "enabled": True,
-    "PostToolUse": [
-        {
-            "matcher": "run_command|view_file|grep_search|read_url_content",
-            "hooks": [
-                {
-                    "type": "command",
-                    "command": "context-mode hook antigravity-cli posttooluse",
-                    "timeout": 10
-                }
-            ]
-        }
-    ]
-}
-
 # Desativa entradas legadas/redundantes no hooks.json global preservando integridade do plugin CEH
 for legacy_key in (
     "destructive-command-guardrail",
     "sail-container-guard",
     "scoped-execution-guard",
     "ceh-stop-guard",
+    "context-mode-guard",
 ):
     if legacy_key in data and isinstance(data[legacy_key], dict):
         legacy_entry = dict(data[legacy_key])
@@ -360,6 +344,9 @@ PYEOF
 
 # 8. Verificação de Ferramentas Complementares (RTK)
 echo "🔍 Verificando presença do RTK (Rust Terminal Kit)..."
+if [ -x "$HOME/.local/bin/rtk" ] && [ -d "$HOME/.gemini/antigravity/bin" ]; then
+    ln -sfn "$HOME/.local/bin/rtk" "$HOME/.gemini/antigravity/bin/rtk"
+fi
 if command -v rtk &> /dev/null; then
     echo "  ✓ rtk detectado ($(rtk --version 2>/dev/null || echo 'ativo')) — compressão determinística habilitada"
 else

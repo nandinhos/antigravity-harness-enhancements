@@ -196,8 +196,13 @@ def _sync_single_file_if_changed(src: Path, dst: Path, dry_run: bool) -> bool:
 
 def repair_and_sync(full: bool = False, dry_run: bool = False, conversation_id: str = "") -> Dict[str, Any]:
     t0 = time.perf_counter_ns()
-    wsl_root = Path("/home/nandodev/.gemini/antigravity")
-    win_root = Path("/mnt/c/Users/atiga/.gemini/antigravity")
+    wsl_root = Path(os.environ.get("AGY_WSL_ANTIGRAVITY_DIR") or (Path.home() / ".gemini" / "antigravity")).expanduser()
+    win_root_env = os.environ.get("AGY_WIN_ANTIGRAVITY_DIR", "").strip()
+    win_root: Optional[Path] = Path(win_root_env).expanduser() if win_root_env else None
+    if win_root is None and Path("/mnt/c/Users").is_dir():
+        candidates = sorted(p for p in Path("/mnt/c/Users").glob("*/.gemini/antigravity") if p.is_dir())
+        if len(candidates) == 1:
+            win_root = candidates[0]
 
     stats: Dict[str, Any] = {
         "mode": "skipped",
@@ -208,7 +213,7 @@ def repair_and_sync(full: bool = False, dry_run: bool = False, conversation_id: 
         "dry_run": dry_run,
     }
 
-    if not wsl_root.exists() or not win_root.exists():
+    if not wsl_root.exists() or win_root is None or not win_root.exists():
         stats["elapsed_ms"] = round((time.perf_counter_ns() - t0) / 1e6, 2)
         return stats
 

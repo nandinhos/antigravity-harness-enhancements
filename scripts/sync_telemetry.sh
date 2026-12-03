@@ -3,8 +3,16 @@
 set -euo pipefail
 
 REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+TARGET_BRANCH="${TELEMETRY_BRANCH:-dev-security-opt-01-p01}"
 
-echo "==> Sincronizando telemetria em: $REPO_DIR"
+CURRENT_BRANCH="$(git -C "$REPO_DIR" symbolic-ref --quiet --short HEAD || true)"
+if [ "$CURRENT_BRANCH" != "$TARGET_BRANCH" ]; then
+    echo "ERRO: sync_telemetry.sh exige checkout na branch '$TARGET_BRANCH' (atual: '${CURRENT_BRANCH:-DETACHED_HEAD}')." >&2
+    echo "Execute 'git -C \"$REPO_DIR\" checkout $TARGET_BRANCH' antes de sincronizar telemetria." >&2
+    exit 1
+fi
+
+echo "==> Sincronizando telemetria em: $REPO_DIR (branch: $TARGET_BRANCH)"
 
 # Adiciona apenas a pasta telemetry/runs/
 git -C "$REPO_DIR" add telemetry/runs/
@@ -22,8 +30,12 @@ else
     echo "==> Nenhum log novo para commitar."
 fi
 
-# Dispara o push para a branch dev-security-opt-01-p01
-echo "==> Enviando logs para origin dev-security-opt-01-p01..."
-git -C "$REPO_DIR" push origin dev-security-opt-01-p01
+# Alinha commits remotos multi-terminal preservando escritas incrementais em andamento
+echo "==> Sincronizando estado remoto (rebase + autostash)..."
+git -C "$REPO_DIR" pull --rebase --autostash origin "$TARGET_BRANCH"
+
+# Dispara o push para a branch de telemetria
+echo "==> Enviando logs para origin $TARGET_BRANCH..."
+git -C "$REPO_DIR" push origin "$TARGET_BRANCH"
 echo "==> Sincronização concluída com sucesso."
 

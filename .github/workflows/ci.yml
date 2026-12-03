@@ -1,0 +1,39 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - dev
+      - main
+      - "dev-*"
+  pull_request:
+    branches:
+      - dev
+      - main
+  workflow_dispatch:
+
+jobs:
+  layer1-deterministic:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v5
+        with:
+          python-version: "3.12"
+
+      - name: Compile hook and sync modules
+        run: python3 -m py_compile hooks/hooks_dispatcher.py hooks/context_mode_advisory_router.py hooks/scoped_execution_guard.py scripts/sync-antigravity-to-windows.py
+
+      - name: Check guardrails-safety.md byte budget
+        run: test "$(wc -c < rules/guardrails-safety.md)" -le 1000
+
+      - name: Run contract and sync regression tests
+        run: uv run --extra dev pytest tests/ -v

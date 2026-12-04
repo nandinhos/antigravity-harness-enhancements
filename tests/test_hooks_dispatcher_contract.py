@@ -477,6 +477,46 @@ class TestHooksDispatcherContract(unittest.TestCase):
                         self.assertIsNotNone(resp)
                         self.assertEqual(resp.get("decision"), "deny")
 
+    def test_repro_codex_attached_flag_and_uv_arg(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            empty_plugin = Path(tmp) / "empty-plugin"
+            empty_plugin.mkdir()
+
+            with load_isolated_dispatcher(ceh_plugin_dir=empty_plugin) as hd:
+                def _cmd_payload(cmd: str) -> str:
+                    return json.dumps({
+                        "hook_event_name": "PreToolUse",
+                        "cwd": "/tmp/ws",
+                        "workspacePaths": ["/tmp/ws"],
+                        "toolCall": {"name": "run_command", "args": {"CommandLine": cmd}},
+                    })
+
+                for bounded_cmd in (
+                    "uv run --extra dev pytest tests/ -v",
+                    "uv run python -m pytest tests/",
+                ):
+                    with self.subTest(bounded_cmd=bounded_cmd):
+                        with mock.patch("subprocess.run", side_effect=AssertionError("Nao deve invocar context-mode")):
+                            resp, code, stage = hd._evaluate_all_with_stage(_cmd_payload(bounded_cmd))
+                        self.assertEqual((resp, code, stage), (None, 0, "elo3_1"))
+
+                completed = mock.Mock(
+                    stdout=json.dumps({"decision": "deny", "reason": "Blocked by context-mode"}),
+                    returncode=0,
+                )
+                for unbounded_cmd in (
+                    "rg -eclass src/",
+                    "rg -flog.txt src/",
+                    "uv run python -m pydoc pytest",
+                ):
+                    with self.subTest(unbounded_cmd=unbounded_cmd):
+                        with mock.patch("subprocess.run", return_value=completed) as mock_run:
+                            resp, code, stage = hd._evaluate_all_with_stage(_cmd_payload(unbounded_cmd))
+                        mock_run.assert_called_once()
+                        self.assertEqual((code, stage), (0, "elo3_3"))
+                        self.assertIsNotNone(resp)
+                        self.assertEqual(resp.get("decision"), "deny")
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -36,8 +36,7 @@ SAFE_NATIVE_ALLOWLIST = [
     # Runners de teste com flags explícitas de debug/stdout (não ocultar saída sob rtk)
     r"^(?:pytest|cargo\s+test|npm\s+test|pnpm\s+test)\b[^;|&><`\n]*\s(?:-s\b|--capture=no\b|-r[aAPfE]+\b|-vv+\b|--pdb\b|--nocapture\b)[^;|&><`\n]*$",
     r"^go\s+test\b[^;|&><`\n]*\s-v\b[^;|&><`\n]*$",
-    # HOOK-OPT-04: Runners e compiladores Python/Bash via módulos
-    r"^uv\s+run\b[^;|&><`\n]*\bpytest\b",
+    # HOOK-OPT-04: Runners e compiladores Python/Bash via módulos (uv run tratado via shlex)
     r"^python3?\s+-m\s+(?:py_compile|unittest|pytest)\b",
     r"^bash\s+-n\b",
     # Scripts utilitários canônicos (portável entre usuários) e checks determinísticos
@@ -111,6 +110,52 @@ _SEARCH_VALUE_FLAGS = frozenset({
     "-t", "--type", "-T", "--type-not", "-M", "--max-columns",
     "--color", "--sort", "--sortr", "--ignore-file", "--pre", "-j", "--threads",
 })
+_SEARCH_SHORT_VALUE_CHARS = frozenset("efgABCTtMj")
+
+_UV_RUN_VALUE_FLAGS = frozenset({
+    "--extra", "--with", "--with-editable", "--python", "-p",
+    "--directory", "--project", "--package", "--group", "--only-group",
+    "--no-group", "--env-file", "--index", "--default-index",
+    "--find-links", "-f", "--refresh-package", "-P", "--config-setting", "-C",
+})
+_UV_RUN_BOOL_FLAGS = frozenset({
+    "-q", "--quiet", "-v", "--verbose", "--frozen", "--locked", "--offline",
+    "--isolated", "--all-extras", "--no-dev", "--dev", "--no-sync",
+    "--no-project", "--no-config", "--managed-python", "--no-managed-python",
+})
+
+
+def _is_bounded_uv_pytest(cmd_clean: str) -> bool:
+    try:
+        tokens = shlex.split(cmd_clean)
+    except ValueError:
+        return False
+    if len(tokens) < 3 or tokens[0] != "uv" or tokens[1] != "run":
+        return False
+    i = 2
+    while i < len(tokens):
+        tok = tokens[i]
+        if tok == "--":
+            i += 1
+            break
+        if tok in _UV_RUN_VALUE_FLAGS:
+            i += 2
+            continue
+        if tok.startswith("--") and "=" in tok and tok.split("=", 1)[0] in _UV_RUN_VALUE_FLAGS:
+            i += 1
+            continue
+        if tok in _UV_RUN_BOOL_FLAGS:
+            i += 1
+            continue
+        if tok.startswith("-"):
+            return False
+        break
+    if i >= len(tokens):
+        return False
+    cmd_tokens = tokens[i:]
+    if cmd_tokens[0] == "pytest":
+        return True
+    return cmd_tokens[0] in ("python", "python3") and len(cmd_tokens) >= 3 and cmd_tokens[1:3] == ["-m", "pytest"]
 
 
 def _is_bounded_gh_api(cmd_clean: str) -> bool:
@@ -162,18 +207,27 @@ def _is_bounded_search(cmd_clean: str) -> bool:
             return True
         if tok.startswith("-") and not tok.startswith("--"):
             short = tok[1:]
-            if "l" in short or "c" in short:
-                return True
-            if short == "m" and i + 1 < len(tokens) and tokens[i + 1].isdigit():
-                return True
-            if short.startswith("m") and short[1:].isdigit():
-                return True
+            idx = 0
+            while idx < len(short):
+                ch = short[idx]
+                if ch in _SEARCH_SHORT_VALUE_CHARS:
+                    if idx + 1 == len(short):
+                        i += 1
+                    break
+                if ch in ("l", "c"):
+                    return True
+                if ch == "m":
+                    rest = short[idx + 1:]
+                    if rest.isdigit() or (not rest and i + 1 < len(tokens) and tokens[i + 1].isdigit()):
+                        return True
+                    break
+                idx += 1
         i += 1
     return False
 
 
 def _matches_allowlist(cmd_clean: str) -> bool:
-    if _is_bounded_gh_api(cmd_clean) or _is_bounded_search(cmd_clean):
+    if _is_bounded_gh_api(cmd_clean) or _is_bounded_search(cmd_clean) or _is_bounded_uv_pytest(cmd_clean):
         return True
     for pattern in SAFE_NATIVE_ALLOWLIST:
         if re.search(pattern, cmd_clean, re.IGNORECASE):

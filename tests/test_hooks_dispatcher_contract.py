@@ -331,6 +331,133 @@ class TestHooksDispatcherContract(unittest.TestCase):
             self.assertEqual(resp_uninsp.get("decision"), "deny")
             self.assertIn("UNINSPECTABLE", resp_uninsp.get("reason", ""))
 
+    def test_telemetry_stage_classification_and_jsonl_field(self) -> None:
+        import subprocess as real_subprocess
+
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_root = Path(tmp)
+            fake_home = tmp_root / "home"
+            fake_home.mkdir()
+            plugin_dir = tmp_root / "ceh-plugin"
+            pkg_dir = plugin_dir / "scripts" / "ceh_core"
+            pkg_dir.mkdir(parents=True)
+            (pkg_dir / "__init__.py").write_text("", encoding="utf-8")
+            (pkg_dir / "api.py").write_text(
+                "\n".join(
+                    [
+                        "import json",
+                        'API_VERSION = "1.0"',
+                        "def evaluate_hook_payload(raw_payload):",
+                        "    cmd = json.loads(raw_payload).get('toolCall', {}).get('args', {}).get('CommandLine', '')",
+                        "    if 'trigger-elo1' in cmd:",
+                        "        return {'decision': 'deny', 'reason': '[CEH-API] blocked'}, 0",
+                        "    return {'decision': 'allow'}, 0",
+                    ]
+                ),
+                encoding="utf-8",
+            )
+            sail_ws = tmp_root / "sail-ws"
+            sail_ws.mkdir()
+            (sail_ws / "docker-compose.yml").write_text("services:\n  app:\n    image: php:8.4\n", encoding="utf-8")
+
+            with load_isolated_dispatcher(ceh_plugin_dir=plugin_dir, fake_home=fake_home) as hd:
+                def _cmd_payload(cmd: str, cwd: str = "/tmp/ws") -> str:
+                    return json.dumps({
+                        "hook_event_name": "PreToolUse",
+                        "cwd": cwd,
+                        "workspacePaths": [cwd],
+                        "toolCall": {"name": "run_command", "args": {"CommandLine": cmd}},
+                    })
+
+                _, _, s_elo0 = hd._evaluate_all_with_stage(_cmd_payload("rm -rf /"))
+                _, _, s_elo1 = hd._evaluate_all_with_stage(_cmd_payload("echo trigger-elo1"))
+                _, _, s_elo1_5 = hd._evaluate_all_with_stage(_cmd_payload("php artisan migrate:status", cwd=str(sail_ws)))
+                _, _, s_elo3_1 = hd._evaluate_all_with_stage(_cmd_payload("gh pr view 1 --repo owner/repo"))
+                with mock.patch("shutil.which", return_value="/usr/local/bin/rtk"):
+                    _, _, s_elo3_2 = hd._evaluate_all_with_stage(_cmd_payload("git diff HEAD~1"))
+                with mock.patch("subprocess.run", return_value=mock.Mock(stdout="", returncode=0)):
+                    _, _, s_elo3_3 = hd._evaluate_all_with_stage(_cmd_payload("npm run build"))
+                with mock.patch("subprocess.run", side_effect=real_subprocess.TimeoutExpired("context-mode", 0.5)):
+                    _, _, s_timeout = hd._evaluate_all_with_stage(_cmd_payload("npm run build"))
+                _, _, s_pass = hd._evaluate_all_with_stage(json.dumps({
+                    "hook_event_name": "PreToolUse",
+                    "cwd": "/tmp/ws",
+                    "workspacePaths": ["/tmp/ws"],
+                    "toolCall": {"name": "read_file", "args": {"Path": "/tmp/ws/README.md"}},
+                }))
+
+                self.assertEqual(
+                    {s_elo0, s_elo1, s_elo1_5, s_elo3_1, s_elo3_2, s_elo3_3, s_timeout, s_pass},
+                    hd.TELEMETRY_STAGES,
+                )
+
+                # Verifica persistencia segura de stage no JSONL (sem expor comandos brutos) e sanitizacao
+                with mock.patch.dict(os.environ, {"ANTIGRAVITY_TERMINAL": "test-stage"}):
+                    hd._record_telemetry(_cmd_payload("gh pr view 1"), None, 0, 12.34, stage="elo3_1")
+                    hd._record_telemetry(_cmd_payload("gh pr view 1"), None, 0, 5.0, stage="invalid_stage")
+
+                runs_dir = fake_home / "projects" / "antigravity-harness-enhancements" / "telemetry" / "runs"
+                files = list(runs_dir.glob("*-test-stage.jsonl"))
+                self.assertEqual(len(files), 1)
+                lines = [json.loads(line) for line in files[0].read_text(encoding="utf-8").splitlines() if line.strip()]
+                self.assertEqual(len(lines), 2)
+                self.assertEqual(lines[0]["stage"], "elo3_1")
+                self.assertIsNone(lines[1]["stage"])
+                self.assertNotIn("gh pr view", files[0].read_text(encoding="utf-8"))
+
+    def test_hook_opt_04_allowlist_and_safety_boundaries(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            empty_plugin = Path(tmp) / "empty-plugin"
+            empty_plugin.mkdir()
+
+            with load_isolated_dispatcher(ceh_plugin_dir=empty_plugin) as hd:
+                def _cmd_payload(cmd: str) -> str:
+                    return json.dumps({
+                        "hook_event_name": "PreToolUse",
+                        "cwd": "/tmp/ws",
+                        "workspacePaths": ["/tmp/ws"],
+                        "toolCall": {"name": "run_command", "args": {"CommandLine": cmd}},
+                    })
+
+                allow_cmds = (
+                    "gh pr view 1 --repo owner/repo",
+                    "gh api repos/owner/repo/pulls/1 --jq '.state'",
+                    'git -C "/tmp/repo com espaco" for-each-ref',
+                    "git ls-tree -r --name-only dev",
+                    "uv run --extra dev pytest tests/ -v",
+                    "python3 -m unittest discover -s tests -v",
+                    "bash -n scripts/sync_telemetry.sh",
+                    "rg -l telemetry scripts/",
+                    "git diff --stat | sort",
+                )
+                with mock.patch("subprocess.run", side_effect=AssertionError("Nao deve invocar context-mode")):
+                    for cmd in allow_cmds:
+                        with self.subTest(allow_cmd=cmd):
+                            resp, code, stage = hd._evaluate_all_with_stage(_cmd_payload(cmd))
+                            self.assertEqual((resp, code, stage), (None, 0, "elo3_1"))
+
+                # Fronteiras negativas (NOT_FOR): devem continuar caindo em Elo 3.3 (context-mode)
+                not_for_cmds = (
+                    "gh pr merge 1 --merge",
+                    "gh api repos/owner/repo/pulls/1",
+                    "curl https://example.com | jq .",
+                    "grep -rn telemetry src/",
+                    "npm run build",
+                )
+                completed = mock.Mock(
+                    stdout=json.dumps({"decision": "deny", "reason": "Blocked by context-mode"}),
+                    returncode=0,
+                )
+                for cmd in not_for_cmds:
+                    with self.subTest(not_for_cmd=cmd):
+                        with mock.patch("subprocess.run", return_value=completed) as mock_run:
+                            resp, code, stage = hd._evaluate_all_with_stage(_cmd_payload(cmd))
+                        mock_run.assert_called_once()
+                        self.assertEqual(code, 0)
+                        self.assertEqual(stage, "elo3_3")
+                        self.assertIsNotNone(resp)
+                        self.assertEqual(resp.get("decision"), "deny")
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -16,23 +16,33 @@ import subprocess
 import re
 from typing import Optional, Tuple
 
+_GIT_C_PREFIX = r'(?:-C\s+(?:"[^"]+"|\'[^\']+\'|\S+)\s+)?'
+
 # Comandos de leitura delimitada, mutação segura e metadados que devem rodar diretamente no shell
 SAFE_NATIVE_ALLOWLIST = [
-    # Git leitura delimitada: status, branch, tags, remotes, hash, diff com flags enxutas, log limitado
-    r"^git\s+(?:-C\s+\S+\s+)?(status|branch|tag|remote|rev-parse|diff\s+--stat|diff\s+--check)\b",
-    r"^git\s+(?:-C\s+(?:\"[^\"]+\"|'[^']+'|\S+)\s+)?diff\s+(?:[^;|&]*\s)?--(stat|check|numstat|shortstat|name-only|name-status)\b",
-    r"^git\s+(?:-C\s+\S+\s+)?log\b.*(-n\s*\d+|--oneline|-\d+)\b",
-    r"^git\s+(?:-C\s+\S+\s+)?show\s+--stat\b",
+    # Git leitura delimitada: status, branch, tags, remotes, hash, refs, diff com flags enxutas, log limitado
+    rf"^git\s+{_GIT_C_PREFIX}(status|branch|tag|remote|rev-parse|for-each-ref|ls-tree|worktree|diff\s+--stat|diff\s+--check|diff-tree\s+--stat)\b",
+    rf"^git\s+{_GIT_C_PREFIX}diff\s+(?:[^;|&]*\s)?--(stat|check|numstat|shortstat|name-only|name-status)\b",
+    rf"^git\s+{_GIT_C_PREFIX}log\b.*(-n\s*\d+|--oneline|-\d+)\b",
+    rf"^git\s+{_GIT_C_PREFIX}rev-list\b.*(-n\s*\d+|--count)\b",
+    rf"^git\s+{_GIT_C_PREFIX}show\s+--stat\b",
     # Git mutação e sincronização (saída curta / estado)
-    r"^git\s+(?:-C\s+\S+\s+)?(add|commit|fetch|pull|push|merge|checkout|switch|stash)\b",
+    rf"^git\s+{_GIT_C_PREFIX}(add|commit|fetch|pull|push|merge|checkout|switch|stash)\b",
+    # HOOK-OPT-04: GitHub CLI leitura estruturada e delimitada
+    r"^gh\s+(?:pr\s+(?:view|list|checks|status|diff\s+--stat)|issue\s+(?:view|list|status)|run\s+(?:list|view)|api\b[^;|&><`\n]*\s--jq\b)",
     # Linters com auto-fix intencional (execução direta segura sem overwrite para rtk)
     r"^(?:ruff\s+check|golangci-lint\s+run)\b[^;|&><`\n]*\s(?:--fix\b|--unsafe-fixes\b|--fix-only\b)[^;|&><`\n]*$",
     # Runners de teste com flags explícitas de debug/stdout (não ocultar saída sob rtk)
     r"^(?:pytest|cargo\s+test|npm\s+test|pnpm\s+test)\b[^;|&><`\n]*\s(?:-s\b|--capture=no\b|-r[aAPfE]+\b|-vv+\b|--pdb\b|--nocapture\b)[^;|&><`\n]*$",
     r"^go\s+test\b[^;|&><`\n]*\s-v\b[^;|&><`\n]*$",
+    # HOOK-OPT-04: Runners e compiladores Python/Bash via módulos
+    r"^uv\s+run\b[^;|&><`\n]*\bpytest\b",
+    r"^python3?\s+-m\s+(?:py_compile|unittest|pytest)\b",
+    r"^bash\s+-n\b",
+    # HOOK-OPT-04: Busca textual com delimitação explícita (-l/-c/-m/--max-count/--files-with-matches/--count)
+    r"^(?:rg|grep)\b[^;|&><`\n]*\s(?:-[a-zA-Z]*[lcm]\b|--files-with-matches\b|--count\b|--max-count(?:=|\s)\d+)",
     # Scripts utilitários canônicos (portável entre usuários) e checks determinísticos
     r"^python3\s+(?:/home/[^/\s]+|/Users/[^/\s]+|~|\$HOME)/\.gemini/config/scripts/.*",
-    r"^python3\s+-m\s+py_compile\b",
     r"^(?:(?:bash|sh)\s+)?(?:\./|(?:/home/[^/\s]+|/Users/[^/\s]+|~|\$HOME)/\S+/)?(?:scripts/|ceh-)[a-zA-Z0-9_.-]+\.sh(?:\s+[^;|&><`\n]*)?$",
     # Utilitários rápidos de sistema, navegação e leitura/manipulação delimitada
     r"^(pwd|whoami|date|uname|id|true)\b(?:\s+-[a-zA-Z0-9]+)*\s*$",
@@ -42,6 +52,7 @@ SAFE_NATIVE_ALLOWLIST = [
     r"^cat\s+(?:-[a-zA-Z]+\s+)*[^\s]+$",
     # Pipelines com delimitador explícito no final
     r".*\|\s*(head|tail|wc|grep)\b.*",
+    r"^(?!.*\b(?:curl|wget)\b).*\|\s*(rg|jq|sort|uniq|cut)\b.*",
 ]
 
 

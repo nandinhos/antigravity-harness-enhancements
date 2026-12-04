@@ -866,27 +866,42 @@ def check_container_guard(cmd: str, cwd: Optional[str], workspace_paths: List[st
     return None
 
 
-def evaluate_all(raw_input: str) -> Tuple[Optional[Dict[str, Any]], int]:
+TELEMETRY_STAGES = frozenset({
+    "elo0",
+    "elo1",
+    "elo1_5",
+    "elo3_1",
+    "elo3_2",
+    "elo3_3",
+    "elo3_3_timeout",
+    "passthrough",
+})
+
+
+def _evaluate_all_with_stage(raw_input: str) -> Tuple[Optional[Dict[str, Any]], int, str]:
     """
     Orquestrador Central do Unified Guardrails Dispatcher (Fase P0.1).
     Aplica: Normalização -> Confinamento -> Avaliação de Código (AST/Léxica) -> Safety Gate -> Advisory.
+    Retorna (resp_dict, exit_code, telemetry_stage).
     """
     # Elo 0: Normalizador Universal de Payloads
     normalized, err_deny = normalize_payload(raw_input)
     if err_deny:
-        return err_deny
+        return err_deny[0], err_deny[1], "elo0"
 
     assert normalized is not None
 
     # Elo de Purge destrutivo em context-mode
     if normalized.is_purge_destructive:
-        return _make_deny("[CEH MCP PURGE GUARD] Operação 'ctx_purge' em escopo de projeto bloqueada. Operação destrutiva não autorizada.")
+        resp, code = _make_deny("[CEH MCP PURGE GUARD] Operação 'ctx_purge' em escopo de projeto bloqueada. Operação destrutiva não autorizada.")
+        return resp, code, "elo0"
 
     # Elo de Confinamento de Filesystem
     if normalized.target_paths:
         path_err = validate_path_confinement(normalized.target_paths, normalized.cwd, normalized.workspace_paths)
         if path_err:
-            return _make_deny(path_err)
+            resp, code = _make_deny(path_err)
+            return resp, code, "elo0"
 
     # Elo de Avaliação de Comandos e Código (TERMINAL e MCP_EXEC)
     if normalized.category in ("TERMINAL", "MCP_EXEC"):
@@ -917,9 +932,11 @@ def evaluate_all(raw_input: str) -> Tuple[Optional[Dict[str, Any]], int]:
                         )
 
             if verdict == "DENY":
-                return _make_deny(reason or "[GUARDRAIL BLOQUEOU]: Comando ou código destrutivo rejeitado.")
+                resp, code = _make_deny(reason or "[GUARDRAIL BLOQUEOU]: Comando ou código destrutivo rejeitado.")
+                return resp, code, "elo0"
             elif verdict == "UNINSPECTABLE":
-                return _make_deny(f"[CEH UNINSPECTABLE - P0.1] Execução de código arbitrário bloqueada: {reason}")
+                resp, code = _make_deny(f"[CEH UNINSPECTABLE - P0.1] Execução de código arbitrário bloqueada: {reason}")
+                return resp, code, "elo0"
 
     # Elo 1: CEH Safety Gate para run_command e ferramentas de escrita
     if normalized.canonical_name in ("run_command", "write_file", "edit_file", "write_to_file", "replace_file_content", "multi_replace_file_content") and _ensure_safety_gate():
@@ -947,22 +964,23 @@ def evaluate_all(raw_input: str) -> Tuple[Optional[Dict[str, Any]], int]:
                 resp_dict, exit_code = handle_hook_lifecycle(raw_adapter_payload, evaluate_ceh)
             dec = resp_dict.get("decision", "allow")
             if dec in ("deny", "ask"):
-                return resp_dict, 0
+                return resp_dict, 0, "elo1"
         except Exception as e:
-            return _make_deny(f"[CEH SAFETY GATE ERROR] Exceção na validação de governança ({e}). Execução bloqueada (fail-closed).")
+            resp, code = _make_deny(f"[CEH SAFETY GATE ERROR] Exceção na validação de governança ({e}). Execução bloqueada (fail-closed).")
+            return resp, code, "elo1"
 
     # Elo 1.5: Container & Sail Guard (apenas para run_command)
     if normalized.canonical_name == "run_command":
         for cmd in normalized.commands:
             cg_resp = check_container_guard(cmd, normalized.cwd, normalized.workspace_paths)
             if cg_resp is not None:
-                return cg_resp, 0
+                return cg_resp, 0, "elo1_5"
 
     # Elo 3: Smart Advisory Router (apenas para run_command)
     if normalized.canonical_name == "run_command" and _ensure_advisory_router():
         cmd_to_route = normalized.commands[0] if normalized.commands else ""
         if is_deliberately_bounded(cmd_to_route):
-            return None, 0
+            return None, 0, "elo3_1"
 
         if compute_deterministic_overwrite is not None:
             ovw = compute_deterministic_overwrite(cmd_to_route)
@@ -977,7 +995,7 @@ def evaluate_all(raw_input: str) -> Tuple[Optional[Dict[str, Any]], int]:
                     "decision": "allow",
                     "overwrite": {arg_key: rewritten_cmd},
                     "reason": f"{rule_tag} Comando reescrito deterministicamente para economia de contexto: {rewritten_cmd}",
-                }, 0
+                }, 0, "elo3_2"
 
         try:
             import subprocess
@@ -1000,14 +1018,23 @@ def evaluate_all(raw_input: str) -> Tuple[Optional[Dict[str, Any]], int]:
                     cm_reason = cm_dict.get("reason")
                     if isinstance(cm_reason, str) and cm_reason and not cm_reason.lstrip().startswith("["):
                         cm_dict["reason"] = f"[CONTEXT-MODE] {cm_reason}"
-                    return cm_dict, 0
+                    return cm_dict, 0, "elo3_3"
                 except Exception:
                     pass
+            return None, 0, "elo3_3"
+        except subprocess.TimeoutExpired:
+            return None, 0, "elo3_3_timeout"
         except Exception:
-            return None, 0
+            return None, 0, "elo3_3"
 
     # Todas as salvaguardas passaram: libera execução silenciosa
-    return None, 0
+    return None, 0, "passthrough"
+
+
+def evaluate_all(raw_input: str) -> Tuple[Optional[Dict[str, Any]], int]:
+    """Preserva o contrato público binário (resp_dict, exit_code) sobre _evaluate_all_with_stage."""
+    resp_dict, exit_code, _ = _evaluate_all_with_stage(raw_input)
+    return resp_dict, exit_code
 
 
 _CACHED_TERMINAL_ID: Optional[str] = None
@@ -1061,7 +1088,13 @@ def _resolve_terminal_id() -> str:
         return _CACHED_TERMINAL_ID
 
 
-def _record_telemetry(raw_input: str, resp_dict: Optional[Dict[str, Any]], exit_code: int, duration_ms: float):
+def _record_telemetry(
+    raw_input: str,
+    resp_dict: Optional[Dict[str, Any]],
+    exit_code: int,
+    duration_ms: float,
+    stage: Optional[str] = None,
+):
     """
     Gravação append-only assíncrona/non-blocking de metadados de telemetria.
     NUNCA persiste código, comandos brutos, credenciais ou dados corporativos.
@@ -1115,7 +1148,8 @@ def _record_telemetry(raw_input: str, resp_dict: Optional[Dict[str, Any]], exit_
             "tool": tool_name,
             "decision": decision,
             "latency_ms": round(duration_ms, 2),
-            "rule": rule_tag
+            "rule": rule_tag,
+            "stage": stage if stage in TELEMETRY_STAGES else None,
         }
 
         with open(log_path, "a", encoding="utf-8") as f:
@@ -1130,10 +1164,10 @@ def main():
     except Exception:
         raw_input = ""
 
-    resp_dict, exit_code = evaluate_all(raw_input)
+    resp_dict, exit_code, stage = _evaluate_all_with_stage(raw_input)
     duration_ms = (time.perf_counter() - _MODULE_LOAD_START) * 1000.0
 
-    _record_telemetry(raw_input, resp_dict, exit_code, duration_ms)
+    _record_telemetry(raw_input, resp_dict, exit_code, duration_ms, stage=stage)
 
     if resp_dict is not None:
         sys.stdout.write(json.dumps(resp_dict, ensure_ascii=False))

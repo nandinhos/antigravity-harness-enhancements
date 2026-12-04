@@ -507,6 +507,8 @@ class TestHooksDispatcherContract(unittest.TestCase):
                 for unbounded_cmd in (
                     "rg -eclass src/",
                     "rg -flog.txt src/",
+                    "rg -rclass foo src/",
+                    "rg --replace -class foo src/",
                     "uv run python -m pydoc pytest",
                 ):
                     with self.subTest(unbounded_cmd=unbounded_cmd):

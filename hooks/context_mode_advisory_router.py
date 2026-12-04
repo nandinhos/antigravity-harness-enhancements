@@ -108,9 +108,10 @@ _SEARCH_VALUE_FLAGS = frozenset({
     "-e", "--regexp", "-f", "--file", "-g", "--glob", "--iglob",
     "-A", "--after-context", "-B", "--before-context", "-C", "--context",
     "-t", "--type", "-T", "--type-not", "-M", "--max-columns",
+    "-r", "--replace", "-E", "--encoding", "--label", "--exclude", "--exclude-dir", "--include",
     "--color", "--sort", "--sortr", "--ignore-file", "--pre", "-j", "--threads",
 })
-_SEARCH_SHORT_VALUE_CHARS = frozenset("efgABCTtMj")
+_SEARCH_SHORT_VALUE_CHARS = frozenset("efgABCTtMjrE")
 
 _UV_RUN_VALUE_FLAGS = frozenset({
     "--extra", "--with", "--with-editable", "--python", "-p",

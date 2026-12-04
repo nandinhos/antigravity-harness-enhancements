@@ -52,17 +52,20 @@ SAFE_NATIVE_ALLOWLIST = [
     r"^cat\s+(?:-[a-zA-Z]+\s+)*[^\s]+$",
     # Pipelines com delimitador explícito no final
     r".*\|\s*(head|tail|wc|grep)\b.*",
-    r"^(?!.*\b(?:curl|wget)\b).*\|\s*(rg|jq|sort|uniq|cut)\b.*",
 ]
 
+_PIPE_BOUND_TAIL_RE = re.compile(r"^(?:head|tail|wc|grep)\b")
+_PIPE_SAFE_FILTER_RE = re.compile(r"^(?:head|tail|wc|grep|rg|jq|sort|uniq|cut)\b")
 
-def _split_and_chains(cmd: str) -> list:
-    """Divide comandos encadeados por '&&' respeitando aspas simples/duplas."""
+
+def _split_unquoted(cmd: str, sep: str) -> list:
+    """Divide comando por separador fora de aspas simples/duplas."""
     parts = []
     buf = []
     quote = None
     i = 0
     n = len(cmd)
+    sep_len = len(sep)
     while i < n:
         ch = cmd[i]
         if ch == "\\" and quote != "'" and i + 1 < n:
@@ -78,12 +81,12 @@ def _split_and_chains(cmd: str) -> list:
             buf.append(ch)
             i += 1
             continue
-        if quote is None and cmd[i:i + 2] == "&&":
+        if quote is None and cmd[i:i + sep_len] == sep:
             seg = "".join(buf).strip()
             if seg:
                 parts.append(seg)
             buf = []
-            i += 2
+            i += sep_len
             continue
         buf.append(ch)
         i += 1
@@ -93,9 +96,21 @@ def _split_and_chains(cmd: str) -> list:
     return parts
 
 
+def _split_and_chains(cmd: str) -> list:
+    """Divide comandos encadeados por '&&' respeitando aspas simples/duplas."""
+    return _split_unquoted(cmd, "&&")
+
+
 ENV_ASSIGN_PREFIX_RE = re.compile(
     r'^(?:[A-Za-z_][A-Za-z0-9_]*=(?:"[^"]*"|\'[^\']*\'|[^\s;|&><`]+)\s+)+'
 )
+
+
+def _matches_allowlist(cmd_clean: str) -> bool:
+    for pattern in SAFE_NATIVE_ALLOWLIST:
+        if re.search(pattern, cmd_clean, re.IGNORECASE):
+            return True
+    return False
 
 
 def _is_single_bounded(segment: str) -> bool:
@@ -105,13 +120,22 @@ def _is_single_bounded(segment: str) -> bool:
     cmd_clean = ENV_ASSIGN_PREFIX_RE.sub("", cmd_clean, count=1).strip()
     if not cmd_clean:
         return False
+    # Rejeita separadores compostos (;, &, >, <, backticks, subshells, quebras de linha)
+    if _has_forbidden_shell_syntax(cmd_clean, allow_pipe=True):
+        return False
     # Suporte nativo transparente ao prefixo rtk
     if cmd_clean.startswith("rtk "):
         cmd_clean = cmd_clean[4:].strip()
-    for pattern in SAFE_NATIVE_ALLOWLIST:
-        if re.search(pattern, cmd_clean, re.IGNORECASE):
-            return True
-    return False
+
+    pipe_stages = _split_unquoted(cmd_clean, "|")
+    if len(pipe_stages) > 1:
+        producer = pipe_stages[0]
+        filters = pipe_stages[1:]
+        if not all(_PIPE_SAFE_FILTER_RE.match(st) for st in filters):
+            return False
+        return _PIPE_BOUND_TAIL_RE.match(filters[-1]) is not None or _is_single_bounded(producer)
+
+    return _matches_allowlist(cmd_clean)
 
 
 def is_deliberately_bounded(cmd: str) -> bool:
@@ -121,10 +145,11 @@ def is_deliberately_bounded(cmd: str) -> bool:
     return all(_is_single_bounded(part) for part in parts)
 
 
-def _has_forbidden_shell_syntax(cmd: str) -> bool:
+def _has_forbidden_shell_syntax(cmd: str, allow_pipe: bool = False) -> bool:
     """Detecta metacaracteres shell complexos fora de aspas (ou substituição em aspas duplas)."""
     if "\n" in cmd or "\r" in cmd:
         return True
+    forbidden_unquoted = (";", ">", "<", "`") if allow_pipe else (";", "|", ">", "<", "`")
     quote = None
     i = 0
     n = len(cmd)
@@ -144,12 +169,12 @@ def _has_forbidden_shell_syntax(cmd: str) -> bool:
             if ch == "`" or (ch == "$" and i + 1 < n and cmd[i + 1] == "("):
                 return True
         elif quote is None:
-            if ch in (";", "|", ">", "<", "`"):
+            if ch in forbidden_unquoted:
                 return True
             if ch == "$" and i + 1 < n and cmd[i + 1] == "(":
                 return True
             if ch == "&":
-                if i + 1 < n and cmd[i + 1] == "&":
+                if not allow_pipe and i + 1 < n and cmd[i + 1] == "&":
                     i += 2
                     continue
                 return True

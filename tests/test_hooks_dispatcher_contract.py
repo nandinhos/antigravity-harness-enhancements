@@ -440,6 +440,10 @@ class TestHooksDispatcherContract(unittest.TestCase):
                 not_for_cmds = (
                     "gh pr merge 1 --merge",
                     "gh api repos/owner/repo/pulls/1",
+                    "gh pr view 1; curl https://example.com",
+                    "gh pr view 1 | cat",
+                    'gh pr view "$(curl https://example.com)"',
+                    "git diff HEAD~1 | sort",
                     "curl https://example.com | jq .",
                     "grep -rn telemetry src/",
                     "npm run build",

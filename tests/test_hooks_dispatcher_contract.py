@@ -421,6 +421,7 @@ class TestHooksDispatcherContract(unittest.TestCase):
 
                 allow_cmds = (
                     "gh pr view 1 --repo owner/repo",
+                    "gh pr view 1 --comments | head -n 50",
                     "gh run view 123",
                     "gh run view 123 --log | tail -n 50",
                     "gh api repos/owner/repo/pulls/1 --jq '.state'",
@@ -443,6 +444,9 @@ class TestHooksDispatcherContract(unittest.TestCase):
                 # Fronteiras negativas (NOT_FOR): devem continuar caindo em Elo 3.3 (context-mode)
                 not_for_cmds = (
                     "gh pr merge 1 --merge",
+                    "gh pr view 1 --comments",
+                    "gh issue view 1 --comments",
+                    "gh pr view 1 -c",
                     "gh run view 123 --log",
                     "gh run view 123 --log-failed",
                     "gh api repos/owner/repo/pulls/1",

@@ -11,28 +11,36 @@ Intercepta chamadas PreToolUse para run_command em 3 estágios:
 """
 import sys
 import json
+import shlex
 import shutil
 import subprocess
 import re
 from typing import Optional, Tuple
 
+_GIT_C_PREFIX = r'(?:-C\s+(?:"[^"]+"|\'[^\']+\'|\S+)\s+)?'
+
 # Comandos de leitura delimitada, mutação segura e metadados que devem rodar diretamente no shell
 SAFE_NATIVE_ALLOWLIST = [
-    # Git leitura delimitada: status, branch, tags, remotes, hash, diff com flags enxutas, log limitado
-    r"^git\s+(?:-C\s+\S+\s+)?(status|branch|tag|remote|rev-parse|diff\s+--stat|diff\s+--check)\b",
-    r"^git\s+(?:-C\s+(?:\"[^\"]+\"|'[^']+'|\S+)\s+)?diff\s+(?:[^;|&]*\s)?--(stat|check|numstat|shortstat|name-only|name-status)\b",
-    r"^git\s+(?:-C\s+\S+\s+)?log\b.*(-n\s*\d+|--oneline|-\d+)\b",
-    r"^git\s+(?:-C\s+\S+\s+)?show\s+--stat\b",
+    # Git leitura delimitada: status, branch, tags, remotes, hash, refs, diff com flags enxutas, log limitado
+    rf"^git\s+{_GIT_C_PREFIX}(status|branch|tag|remote|rev-parse|for-each-ref|ls-tree|worktree|diff\s+--stat|diff\s+--check|diff-tree\s+--stat)\b",
+    rf"^git\s+{_GIT_C_PREFIX}diff\s+(?:[^;|&]*\s)?--(stat|check|numstat|shortstat|name-only|name-status)\b",
+    rf"^git\s+{_GIT_C_PREFIX}log\b.*(-n\s*\d+|--oneline|-\d+)\b",
+    rf"^git\s+{_GIT_C_PREFIX}rev-list\b.*(-n\s*\d+|--count)\b",
+    rf"^git\s+{_GIT_C_PREFIX}show\s+--stat\b",
     # Git mutação e sincronização (saída curta / estado)
-    r"^git\s+(?:-C\s+\S+\s+)?(add|commit|fetch|pull|push|merge|checkout|switch|stash)\b",
+    rf"^git\s+{_GIT_C_PREFIX}(add|commit|fetch|pull|push|merge|checkout|switch|stash)\b",
+    # HOOK-OPT-04: GitHub CLI leitura estruturada e delimitada (gh api tratado via shlex)
+    r"^gh\s+(?:pr\s+(?:view(?![^|]*\s(?:-c|--comments)\b)|list|checks|status|diff\s+--stat)|issue\s+(?:view(?![^|]*\s(?:-c|--comments)\b)|list|status)|run\s+(?:list|view(?![^|]*\s--log(?:-failed)?\b)))\b",
     # Linters com auto-fix intencional (execução direta segura sem overwrite para rtk)
     r"^(?:ruff\s+check|golangci-lint\s+run)\b[^;|&><`\n]*\s(?:--fix\b|--unsafe-fixes\b|--fix-only\b)[^;|&><`\n]*$",
     # Runners de teste com flags explícitas de debug/stdout (não ocultar saída sob rtk)
     r"^(?:pytest|cargo\s+test|npm\s+test|pnpm\s+test)\b[^;|&><`\n]*\s(?:-s\b|--capture=no\b|-r[aAPfE]+\b|-vv+\b|--pdb\b|--nocapture\b)[^;|&><`\n]*$",
     r"^go\s+test\b[^;|&><`\n]*\s-v\b[^;|&><`\n]*$",
+    # HOOK-OPT-04: Runners e compiladores Python/Bash via módulos (uv run tratado via shlex)
+    r"^python3?\s+-m\s+(?:py_compile|unittest|pytest)\b",
+    r"^bash\s+-n\b",
     # Scripts utilitários canônicos (portável entre usuários) e checks determinísticos
     r"^python3\s+(?:/home/[^/\s]+|/Users/[^/\s]+|~|\$HOME)/\.gemini/config/scripts/.*",
-    r"^python3\s+-m\s+py_compile\b",
     r"^(?:(?:bash|sh)\s+)?(?:\./|(?:/home/[^/\s]+|/Users/[^/\s]+|~|\$HOME)/\S+/)?(?:scripts/|ceh-)[a-zA-Z0-9_.-]+\.sh(?:\s+[^;|&><`\n]*)?$",
     # Utilitários rápidos de sistema, navegação e leitura/manipulação delimitada
     r"^(pwd|whoami|date|uname|id|true)\b(?:\s+-[a-zA-Z0-9]+)*\s*$",
@@ -44,14 +52,18 @@ SAFE_NATIVE_ALLOWLIST = [
     r".*\|\s*(head|tail|wc|grep)\b.*",
 ]
 
+_PIPE_BOUND_TAIL_RE = re.compile(r"^(?:head|tail|wc|grep)\b")
+_PIPE_SAFE_FILTER_RE = re.compile(r"^(?:head|tail|wc|grep|rg|jq|sort|uniq|cut)\b")
 
-def _split_and_chains(cmd: str) -> list:
-    """Divide comandos encadeados por '&&' respeitando aspas simples/duplas."""
+
+def _split_unquoted(cmd: str, sep: str) -> list:
+    """Divide comando por separador fora de aspas simples/duplas."""
     parts = []
     buf = []
     quote = None
     i = 0
     n = len(cmd)
+    sep_len = len(sep)
     while i < n:
         ch = cmd[i]
         if ch == "\\" and quote != "'" and i + 1 < n:
@@ -67,12 +79,12 @@ def _split_and_chains(cmd: str) -> list:
             buf.append(ch)
             i += 1
             continue
-        if quote is None and cmd[i:i + 2] == "&&":
+        if quote is None and cmd[i:i + sep_len] == sep:
             seg = "".join(buf).strip()
             if seg:
                 parts.append(seg)
             buf = []
-            i += 2
+            i += sep_len
             continue
         buf.append(ch)
         i += 1
@@ -82,9 +94,145 @@ def _split_and_chains(cmd: str) -> list:
     return parts
 
 
+def _split_and_chains(cmd: str) -> list:
+    """Divide comandos encadeados por '&&' respeitando aspas simples/duplas."""
+    return _split_unquoted(cmd, "&&")
+
+
 ENV_ASSIGN_PREFIX_RE = re.compile(
     r'^(?:[A-Za-z_][A-Za-z0-9_]*=(?:"[^"]*"|\'[^\']*\'|[^\s;|&><`]+)\s+)+'
 )
+
+
+_SEARCH_VALUE_FLAGS = frozenset({
+    "-e", "--regexp", "-f", "--file", "-g", "--glob", "--iglob",
+    "-A", "--after-context", "-B", "--before-context", "-C", "--context",
+    "-t", "--type", "-T", "--type-not", "-M", "--max-columns",
+    "--color", "--sort", "--sortr", "--ignore-file", "--pre", "-j", "--threads",
+})
+_SEARCH_SHORT_VALUE_CHARS = frozenset("efgABCTtMj")
+
+_UV_RUN_VALUE_FLAGS = frozenset({
+    "--extra", "--with", "--with-editable", "--python", "-p",
+    "--directory", "--project", "--package", "--group", "--only-group",
+    "--no-group", "--env-file", "--index", "--default-index",
+    "--find-links", "-f", "--refresh-package", "-P", "--config-setting", "-C",
+})
+_UV_RUN_BOOL_FLAGS = frozenset({
+    "-q", "--quiet", "-v", "--verbose", "--frozen", "--locked", "--offline",
+    "--isolated", "--all-extras", "--no-dev", "--dev", "--no-sync",
+    "--no-project", "--no-config", "--managed-python", "--no-managed-python",
+})
+
+
+def _is_bounded_uv_pytest(cmd_clean: str) -> bool:
+    try:
+        tokens = shlex.split(cmd_clean)
+    except ValueError:
+        return False
+    if len(tokens) < 3 or tokens[0] != "uv" or tokens[1] != "run":
+        return False
+    i = 2
+    while i < len(tokens):
+        tok = tokens[i]
+        if tok == "--":
+            i += 1
+            break
+        if tok in _UV_RUN_VALUE_FLAGS:
+            i += 2
+            continue
+        if tok.startswith("--") and "=" in tok and tok.split("=", 1)[0] in _UV_RUN_VALUE_FLAGS:
+            i += 1
+            continue
+        if tok in _UV_RUN_BOOL_FLAGS:
+            i += 1
+            continue
+        if tok.startswith("-"):
+            return False
+        break
+    if i >= len(tokens):
+        return False
+    cmd_tokens = tokens[i:]
+    if cmd_tokens[0] == "pytest":
+        return True
+    return cmd_tokens[0] in ("python", "python3") and len(cmd_tokens) >= 3 and cmd_tokens[1:3] == ["-m", "pytest"]
+
+
+def _is_bounded_gh_api(cmd_clean: str) -> bool:
+    try:
+        tokens = shlex.split(cmd_clean)
+    except ValueError:
+        return False
+    if len(tokens) < 3 or tokens[0] != "gh" or tokens[1] != "api":
+        return False
+    jq_expr = None
+    i = 2
+    while i < len(tokens):
+        tok = tokens[i]
+        if tok == "--paginate":
+            return False
+        if tok == "--jq" and i + 1 < len(tokens):
+            jq_expr = tokens[i + 1]
+            i += 2
+            continue
+        if tok.startswith("--jq="):
+            jq_expr = tok.split("=", 1)[1]
+        i += 1
+    if jq_expr is None:
+        return False
+    stripped = jq_expr.strip()
+    return bool(stripped) and stripped != "."
+
+
+def _is_bounded_search(cmd_clean: str) -> bool:
+    try:
+        tokens = shlex.split(cmd_clean)
+    except ValueError:
+        return False
+    if not tokens or tokens[0] not in ("rg", "grep"):
+        return False
+    i = 1
+    while i < len(tokens):
+        tok = tokens[i]
+        if tok == "--":
+            break
+        if tok in _SEARCH_VALUE_FLAGS:
+            i += 2
+            continue
+        if tok in ("--files-with-matches", "--count"):
+            return True
+        if tok == "--max-count" and i + 1 < len(tokens) and tokens[i + 1].isdigit():
+            return True
+        if tok.startswith("--max-count=") and tok.split("=", 1)[1].isdigit():
+            return True
+        if tok.startswith("-") and not tok.startswith("--"):
+            short = tok[1:]
+            idx = 0
+            while idx < len(short):
+                ch = short[idx]
+                if ch in _SEARCH_SHORT_VALUE_CHARS:
+                    if idx + 1 == len(short):
+                        i += 1
+                    break
+                if ch in ("l", "c"):
+                    return True
+                if ch == "m":
+                    rest = short[idx + 1:]
+                    if rest.isdigit() or (not rest and i + 1 < len(tokens) and tokens[i + 1].isdigit()):
+                        return True
+                    break
+                idx += 1
+        i += 1
+    return False
+
+
+def _matches_allowlist(cmd_clean: str) -> bool:
+    if _is_bounded_gh_api(cmd_clean) or _is_bounded_search(cmd_clean) or _is_bounded_uv_pytest(cmd_clean):
+        return True
+    for pattern in SAFE_NATIVE_ALLOWLIST:
+        if re.search(pattern, cmd_clean, re.IGNORECASE):
+            return True
+    return False
 
 
 def _is_single_bounded(segment: str) -> bool:
@@ -94,13 +242,22 @@ def _is_single_bounded(segment: str) -> bool:
     cmd_clean = ENV_ASSIGN_PREFIX_RE.sub("", cmd_clean, count=1).strip()
     if not cmd_clean:
         return False
+    # Rejeita separadores compostos (;, &, >, <, backticks, subshells, quebras de linha)
+    if _has_forbidden_shell_syntax(cmd_clean, allow_pipe=True):
+        return False
     # Suporte nativo transparente ao prefixo rtk
     if cmd_clean.startswith("rtk "):
         cmd_clean = cmd_clean[4:].strip()
-    for pattern in SAFE_NATIVE_ALLOWLIST:
-        if re.search(pattern, cmd_clean, re.IGNORECASE):
-            return True
-    return False
+
+    pipe_stages = _split_unquoted(cmd_clean, "|")
+    if len(pipe_stages) > 1:
+        producer = pipe_stages[0]
+        filters = pipe_stages[1:]
+        if not all(_PIPE_SAFE_FILTER_RE.match(st) for st in filters):
+            return False
+        return _PIPE_BOUND_TAIL_RE.match(filters[-1]) is not None or _is_single_bounded(producer)
+
+    return _matches_allowlist(cmd_clean)
 
 
 def is_deliberately_bounded(cmd: str) -> bool:
@@ -110,10 +267,11 @@ def is_deliberately_bounded(cmd: str) -> bool:
     return all(_is_single_bounded(part) for part in parts)
 
 
-def _has_forbidden_shell_syntax(cmd: str) -> bool:
+def _has_forbidden_shell_syntax(cmd: str, allow_pipe: bool = False) -> bool:
     """Detecta metacaracteres shell complexos fora de aspas (ou substituição em aspas duplas)."""
     if "\n" in cmd or "\r" in cmd:
         return True
+    forbidden_unquoted = (";", ">", "<", "`") if allow_pipe else (";", "|", ">", "<", "`")
     quote = None
     i = 0
     n = len(cmd)
@@ -133,12 +291,12 @@ def _has_forbidden_shell_syntax(cmd: str) -> bool:
             if ch == "`" or (ch == "$" and i + 1 < n and cmd[i + 1] == "("):
                 return True
         elif quote is None:
-            if ch in (";", "|", ">", "<", "`"):
+            if ch in forbidden_unquoted:
                 return True
             if ch == "$" and i + 1 < n and cmd[i + 1] == "(":
                 return True
             if ch == "&":
-                if i + 1 < n and cmd[i + 1] == "&":
+                if not allow_pipe and i + 1 < n and cmd[i + 1] == "&":
                     i += 2
                     continue
                 return True

@@ -430,6 +430,8 @@ class TestHooksDispatcherContract(unittest.TestCase):
                     "python3 -m unittest discover -s tests -v",
                     "bash -n scripts/sync_telemetry.sh",
                     "rg -l telemetry scripts/",
+                    "rg -m 5 telemetry scripts/",
+                    "grep -c telemetry scripts/sync_telemetry.sh",
                     "git diff --stat | sort",
                 )
                 with mock.patch("subprocess.run", side_effect=AssertionError("Nao deve invocar context-mode")):
@@ -444,6 +446,11 @@ class TestHooksDispatcherContract(unittest.TestCase):
                     "gh run view 123 --log",
                     "gh run view 123 --log-failed",
                     "gh api repos/owner/repo/pulls/1",
+                    "gh api repos/owner/repo/issues --paginate --jq .",
+                    "gh api repos/owner/repo/issues --jq .",
+                    "rg -- -m src/",
+                    "rg -e -m src/",
+                    "rg -e -l src/",
                     "gh pr view 1; curl https://example.com",
                     "gh pr view 1 | cat",
                     'gh pr view "$(curl https://example.com)"',

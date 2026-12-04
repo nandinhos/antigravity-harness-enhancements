@@ -11,6 +11,7 @@ Intercepta chamadas PreToolUse para run_command em 3 estágios:
 """
 import sys
 import json
+import shlex
 import shutil
 import subprocess
 import re
@@ -28,8 +29,8 @@ SAFE_NATIVE_ALLOWLIST = [
     rf"^git\s+{_GIT_C_PREFIX}show\s+--stat\b",
     # Git mutação e sincronização (saída curta / estado)
     rf"^git\s+{_GIT_C_PREFIX}(add|commit|fetch|pull|push|merge|checkout|switch|stash)\b",
-    # HOOK-OPT-04: GitHub CLI leitura estruturada e delimitada
-    r"^gh\s+(?:pr\s+(?:view|list|checks|status|diff\s+--stat)|issue\s+(?:view|list|status)|run\s+(?:list|view(?![^|]*\s--log(?:-failed)?\b))|api\b[^;|&><`\n]*\s--jq\b)",
+    # HOOK-OPT-04: GitHub CLI leitura estruturada e delimitada (gh api tratado via shlex)
+    r"^gh\s+(?:pr\s+(?:view|list|checks|status|diff\s+--stat)|issue\s+(?:view|list|status)|run\s+(?:list|view(?![^|]*\s--log(?:-failed)?\b)))\b",
     # Linters com auto-fix intencional (execução direta segura sem overwrite para rtk)
     r"^(?:ruff\s+check|golangci-lint\s+run)\b[^;|&><`\n]*\s(?:--fix\b|--unsafe-fixes\b|--fix-only\b)[^;|&><`\n]*$",
     # Runners de teste com flags explícitas de debug/stdout (não ocultar saída sob rtk)
@@ -39,8 +40,6 @@ SAFE_NATIVE_ALLOWLIST = [
     r"^uv\s+run\b[^;|&><`\n]*\bpytest\b",
     r"^python3?\s+-m\s+(?:py_compile|unittest|pytest)\b",
     r"^bash\s+-n\b",
-    # HOOK-OPT-04: Busca textual com delimitação explícita (-l/-c/-m/--max-count/--files-with-matches/--count)
-    r"^(?:rg|grep)\b[^;|&><`\n]*\s(?:-[a-zA-Z]*[lcm]\b|--files-with-matches\b|--count\b|--max-count(?:=|\s)\d+)",
     # Scripts utilitários canônicos (portável entre usuários) e checks determinísticos
     r"^python3\s+(?:/home/[^/\s]+|/Users/[^/\s]+|~|\$HOME)/\.gemini/config/scripts/.*",
     r"^(?:(?:bash|sh)\s+)?(?:\./|(?:/home/[^/\s]+|/Users/[^/\s]+|~|\$HOME)/\S+/)?(?:scripts/|ceh-)[a-zA-Z0-9_.-]+\.sh(?:\s+[^;|&><`\n]*)?$",
@@ -106,7 +105,76 @@ ENV_ASSIGN_PREFIX_RE = re.compile(
 )
 
 
+_SEARCH_VALUE_FLAGS = frozenset({
+    "-e", "--regexp", "-f", "--file", "-g", "--glob", "--iglob",
+    "-A", "--after-context", "-B", "--before-context", "-C", "--context",
+    "-t", "--type", "-T", "--type-not", "-M", "--max-columns",
+    "--color", "--sort", "--sortr", "--ignore-file", "--pre", "-j", "--threads",
+})
+
+
+def _is_bounded_gh_api(cmd_clean: str) -> bool:
+    try:
+        tokens = shlex.split(cmd_clean)
+    except ValueError:
+        return False
+    if len(tokens) < 3 or tokens[0] != "gh" or tokens[1] != "api":
+        return False
+    jq_expr = None
+    i = 2
+    while i < len(tokens):
+        tok = tokens[i]
+        if tok == "--paginate":
+            return False
+        if tok == "--jq" and i + 1 < len(tokens):
+            jq_expr = tokens[i + 1]
+            i += 2
+            continue
+        if tok.startswith("--jq="):
+            jq_expr = tok.split("=", 1)[1]
+        i += 1
+    if jq_expr is None:
+        return False
+    stripped = jq_expr.strip()
+    return bool(stripped) and stripped != "."
+
+
+def _is_bounded_search(cmd_clean: str) -> bool:
+    try:
+        tokens = shlex.split(cmd_clean)
+    except ValueError:
+        return False
+    if not tokens or tokens[0] not in ("rg", "grep"):
+        return False
+    i = 1
+    while i < len(tokens):
+        tok = tokens[i]
+        if tok == "--":
+            break
+        if tok in _SEARCH_VALUE_FLAGS:
+            i += 2
+            continue
+        if tok in ("--files-with-matches", "--count"):
+            return True
+        if tok == "--max-count" and i + 1 < len(tokens) and tokens[i + 1].isdigit():
+            return True
+        if tok.startswith("--max-count=") and tok.split("=", 1)[1].isdigit():
+            return True
+        if tok.startswith("-") and not tok.startswith("--"):
+            short = tok[1:]
+            if "l" in short or "c" in short:
+                return True
+            if short == "m" and i + 1 < len(tokens) and tokens[i + 1].isdigit():
+                return True
+            if short.startswith("m") and short[1:].isdigit():
+                return True
+        i += 1
+    return False
+
+
 def _matches_allowlist(cmd_clean: str) -> bool:
+    if _is_bounded_gh_api(cmd_clean) or _is_bounded_search(cmd_clean):
+        return True
     for pattern in SAFE_NATIVE_ALLOWLIST:
         if re.search(pattern, cmd_clean, re.IGNORECASE):
             return True

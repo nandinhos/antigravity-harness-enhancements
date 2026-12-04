@@ -421,6 +421,8 @@ class TestHooksDispatcherContract(unittest.TestCase):
 
                 allow_cmds = (
                     "gh pr view 1 --repo owner/repo",
+                    "gh run view 123",
+                    "gh run view 123 --log | tail -n 50",
                     "gh api repos/owner/repo/pulls/1 --jq '.state'",
                     'git -C "/tmp/repo com espaco" for-each-ref',
                     "git ls-tree -r --name-only dev",
@@ -439,6 +441,8 @@ class TestHooksDispatcherContract(unittest.TestCase):
                 # Fronteiras negativas (NOT_FOR): devem continuar caindo em Elo 3.3 (context-mode)
                 not_for_cmds = (
                     "gh pr merge 1 --merge",
+                    "gh run view 123 --log",
+                    "gh run view 123 --log-failed",
                     "gh api repos/owner/repo/pulls/1",
                     "gh pr view 1; curl https://example.com",
                     "gh pr view 1 | cat",

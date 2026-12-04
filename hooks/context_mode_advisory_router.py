@@ -29,7 +29,7 @@ SAFE_NATIVE_ALLOWLIST = [
     # Git mutação e sincronização (saída curta / estado)
     rf"^git\s+{_GIT_C_PREFIX}(add|commit|fetch|pull|push|merge|checkout|switch|stash)\b",
     # HOOK-OPT-04: GitHub CLI leitura estruturada e delimitada
-    r"^gh\s+(?:pr\s+(?:view|list|checks|status|diff\s+--stat)|issue\s+(?:view|list|status)|run\s+(?:list|view)|api\b[^;|&><`\n]*\s--jq\b)",
+    r"^gh\s+(?:pr\s+(?:view|list|checks|status|diff\s+--stat)|issue\s+(?:view|list|status)|run\s+(?:list|view(?![^|]*\s--log(?:-failed)?\b))|api\b[^;|&><`\n]*\s--jq\b)",
     # Linters com auto-fix intencional (execução direta segura sem overwrite para rtk)
     r"^(?:ruff\s+check|golangci-lint\s+run)\b[^;|&><`\n]*\s(?:--fix\b|--unsafe-fixes\b|--fix-only\b)[^;|&><`\n]*$",
     # Runners de teste com flags explícitas de debug/stdout (não ocultar saída sob rtk)

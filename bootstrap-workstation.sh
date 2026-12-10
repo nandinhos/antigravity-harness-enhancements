@@ -34,7 +34,7 @@ fi
 
 # 2. Instalar / atualizar Graphify
 echo "📦 Instalando / atualizando Graphify via uv..."
-uv tool install graphifyy --force 2>/dev/null || uv tool upgrade graphifyy 2>/dev/null || true
+uv tool install "graphifyy[mcp]" --force 2>/dev/null || uv tool upgrade graphifyy 2>/dev/null || true
 graphify install --platform antigravity 2>/dev/null || true
 
 # 3. context-mode (Higiene de Contexto)

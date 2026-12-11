@@ -1,0 +1,14 @@
+{"ts": "2026-12-07T16:26:54Z", "terminal": "fernando-trabalho", "tool": "run_command", "decision": "allow", "latency_ms": 22.76, "rule": null}
+{"ts": "2026-12-07T16:26:55Z", "terminal": "fernando-trabalho", "tool": "run_command", "decision": "allow", "latency_ms": 18.25, "rule": null}
+{"ts": "2026-12-07T16:26:58Z", "terminal": "fernando-trabalho", "tool": "run_command", "decision": "allow", "latency_ms": 18.2, "rule": null}
+{"ts": "2026-12-07T16:26:58Z", "terminal": "fernando-trabalho", "tool": "run_command", "decision": "allow", "latency_ms": 17.66, "rule": null}
+{"ts": "2026-12-07T16:29:57Z", "terminal": "fernando-trabalho", "tool": "read_file", "decision": "allow", "latency_ms": 1.15, "rule": null}
+{"ts": "2026-12-07T16:30:08Z", "terminal": "fernando-trabalho", "tool": "run_command", "decision": "allow", "latency_ms": 53.39, "rule": null}
+{"ts": "2026-12-07T16:30:08Z", "terminal": "fernando-trabalho", "tool": "run_command", "decision": "allow", "latency_ms": 56.03, "rule": null}
+{"ts": "2026-12-07T16:30:12Z", "terminal": "fernando-trabalho", "tool": "read_file", "decision": "allow", "latency_ms": 1.42, "rule": null}
+{"ts": "2026-12-07T16:30:12Z", "terminal": "fernando-trabalho", "tool": "run_command", "decision": "allow", "latency_ms": 17.43, "rule": null}
+{"ts": "2026-12-07T16:30:12Z", "terminal": "fernando-trabalho", "tool": "run_command", "decision": "allow", "latency_ms": 17.62, "rule": null}
+{"ts": "2026-12-07T16:30:17Z", "terminal": "fernando-trabalho", "tool": "run_command", "decision": "allow", "latency_ms": 16.6, "rule": null}
+{"ts": "2026-12-07T16:30:17Z", "terminal": "fernando-trabalho", "tool": "run_command", "decision": "allow", "latency_ms": 17.37, "rule": null}
+{"ts": "2026-12-07T16:33:32Z", "terminal": "fernando-trabalho", "tool": "run_command", "decision": "allow", "latency_ms": 17.64, "rule": null}
+{"ts": "2026-12-07T16:33:32Z", "terminal": "fernando-trabalho", "tool": "run_command", "decision": "allow", "latency_ms": 15.69, "rule": null}

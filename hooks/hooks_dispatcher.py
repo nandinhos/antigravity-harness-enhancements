@@ -231,6 +231,7 @@ TOOL_CATEGORIES = {
     "ctx_execute_file": "MCP_EXEC",
     "ctx_batch_execute": "MCP_EXEC",
     "ctx_purge": "MCP_DATA",
+    "run_workflow": "MCP_EXEC",
 }
 
 
@@ -266,6 +267,8 @@ def classify_language(canonical_name: str, code_snippet: str, declared_lang: Opt
     """
     if canonical_name in ("run_command", "ctx_batch_execute"):
         return "SHELL", "TOOL_CONTRACT"
+    if canonical_name == "run_workflow":
+        return "PYTHON", "TOOL_CONTRACT"
 
     code_clean = code_snippet.strip()
     if not code_clean:
@@ -347,7 +350,7 @@ def _get_func_qualname(node: ast.AST) -> str:
     return ""
 
 
-def inspect_python_code(code_str: str) -> Tuple[str, Optional[str]]:
+def inspect_python_code(code_str: str, allow_top_level_await: bool = False) -> Tuple[str, Optional[str]]:
     """
     Inspeção estática estruturada via AST de Python (módulo ast padrão).
     Retorna (verdict, reason):
@@ -357,7 +360,11 @@ def inspect_python_code(code_str: str) -> Tuple[str, Optional[str]]:
     """
     import ast
     try:
-        tree = ast.parse(code_str)
+        if allow_top_level_await:
+            flags = ast.PyCF_ONLY_AST | getattr(ast, "PyCF_ALLOW_TOP_LEVEL_AWAIT", 0)
+            tree = compile(code_str, "<workflow>", "exec", flags=flags)
+        else:
+            tree = ast.parse(code_str)
     except SyntaxError as e:
         return "UNINSPECTABLE", f"Código Python com sintaxe inválida ou fragmento opaco: {e}"
 
@@ -373,8 +380,13 @@ def inspect_python_code(code_str: str) -> Tuple[str, Optional[str]]:
             ):
                 if node.args:
                     first_arg = node.args[0]
+                    cmd_literal: Optional[str] = None
                     if isinstance(first_arg, ast.Constant) and isinstance(first_arg.value, str):
                         cmd_literal = first_arg.value.strip()
+                    elif isinstance(first_arg, (ast.List, ast.Tuple)) and first_arg.elts:
+                        if all(isinstance(el, ast.Constant) and isinstance(el.value, str) for el in first_arg.elts):
+                            cmd_literal = " ".join(str(el.value).strip() for el in first_arg.elts).strip()
+                    if cmd_literal is not None:
                         # Avalia contra HARD_BLOCK_PATTERNS
                         for pattern, reason in HARD_BLOCK_PATTERNS:
                             if re.search(pattern, cmd_literal, re.IGNORECASE):
@@ -728,6 +740,52 @@ def normalize_payload(raw_input: str) -> Tuple[Optional[NormalizedToolCall], Opt
         if confirm_val is True and scope_val in ("project", ""):
             is_purge = True
 
+    elif canonical_name == "run_workflow":
+        script_inline = curr_args.get("Script")
+        script_path = curr_args.get("ScriptPath")
+        if (script_inline is not None) == (script_path is not None):
+            return None, _make_deny("[CEH FAIL-CLOSED] 'run_workflow' exige exatamente um entre 'Script' e 'ScriptPath'.")
+        declared_lang = "python"
+        if script_inline is not None:
+            if not isinstance(script_inline, str) or not script_inline.strip():
+                return None, _make_deny("[CEH FAIL-CLOSED] 'Script' em 'run_workflow' deve ser uma string Python não vazia.")
+            commands = [script_inline]
+        else:
+            if not isinstance(script_path, str) or not script_path.strip():
+                return None, _make_deny("[CEH FAIL-CLOSED] 'ScriptPath' em 'run_workflow' deve ser um caminho válido.")
+            raw_sp = script_path.strip()
+            if re.search(r"(?:^|/)\.(?:ceh|git)(?:/|$)", raw_sp, re.IGNORECASE):
+                return None, _make_deny(f"[CEH FAIL-CLOSED] 'ScriptPath' em diretório protegido não permitido ({raw_sp}).")
+            base_dir = Path(cwd).resolve() if cwd else (Path(workspace_paths[0]).resolve() if workspace_paths else Path.cwd().resolve())
+            try:
+                p_sp = Path(raw_sp)
+                resolved_sp = p_sp.resolve() if p_sp.is_absolute() else (base_dir / p_sp).resolve()
+            except Exception as exc:
+                return None, _make_deny(f"[CEH FAIL-CLOSED] Erro ao resolver 'ScriptPath' ({raw_sp}): {exc}")
+            if workspace_paths:
+                allowed_wf_roots = [Path(p).resolve() for p in workspace_paths if p] + [
+                    Path("/tmp").resolve(),
+                    (Path.home() / ".gemini").resolve(),
+                    (Path.home() / "projects").resolve(),
+                ]
+                if not any(resolved_sp == r or r in resolved_sp.parents for r in allowed_wf_roots):
+                    return None, _make_deny(
+                        f"[CEH WORKSPACE CONFINEMENT] ScriptPath fora dos limites permitidos ({raw_sp} -> {resolved_sp})."
+                    )
+            import stat as _stat
+            try:
+                st = resolved_sp.stat()
+                if not _stat.S_ISREG(st.st_mode):
+                    return None, _make_deny(f"[CEH FAIL-CLOSED] 'ScriptPath' deve apontar para arquivo regular ({resolved_sp}).")
+                if st.st_size > 1_048_576:
+                    return None, _make_deny(f"[CEH FAIL-CLOSED] 'ScriptPath' excede o limite de 1 MiB ({st.st_size} B).")
+                file_code = resolved_sp.read_text(encoding="utf-8")
+            except Exception as exc:
+                return None, _make_deny(f"[CEH FAIL-CLOSED] Não foi possível ler 'ScriptPath' ({resolved_sp}): {exc}")
+            if not file_code.strip():
+                return None, _make_deny("[CEH FAIL-CLOSED] Arquivo 'ScriptPath' em 'run_workflow' está vazio.")
+            commands = [file_code]
+
     elif category == "UNKNOWN":
         name_lower = canonical_name.lower()
         dangerous_keywords = ("exec", "run", "eval", "shell", "cmd", "bash", "delete", "drop", "wipe", "purge", "write", "modify", "destroy", "kill", "tunnel")
@@ -915,7 +973,10 @@ def _evaluate_all_with_stage(raw_input: str) -> Tuple[Optional[Dict[str, Any]], 
             elif normalized.category == "MCP_EXEC":
                 lang = normalized.language_classified
                 if lang == "PYTHON":
-                    verdict, reason = inspect_python_code(cmd)
+                    verdict, reason = inspect_python_code(
+                        cmd,
+                        allow_top_level_await=(normalized.canonical_name == "run_workflow"),
+                    )
                 elif lang == "JAVASCRIPT":
                     verdict, reason = inspect_javascript_code(cmd)
                 elif lang == "SHELL":

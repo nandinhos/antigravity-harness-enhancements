@@ -1,0 +1,3 @@
+{"ts": "2026-11-21T02:38:51Z", "terminal": "fernando-casa", "tool": "run_command", "decision": "allow", "latency_ms": 541.54, "rule": null}
+{"ts": "2026-11-21T02:39:04Z", "terminal": "fernando-casa", "tool": "run_command", "decision": "allow", "latency_ms": 14.45, "rule": null}
+{"ts": "2026-11-21T02:39:45Z", "terminal": "fernando-casa", "tool": "run_command", "decision": "allow", "latency_ms": 15.21, "rule": null}

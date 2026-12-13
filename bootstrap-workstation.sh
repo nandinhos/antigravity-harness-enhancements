@@ -34,7 +34,7 @@ fi
 
 # 2. Instalar / atualizar Graphify
 echo "📦 Instalando / atualizando Graphify via uv..."
-uv tool install graphifyy --force 2>/dev/null || uv tool upgrade graphifyy 2>/dev/null || true
+uv tool install "graphifyy[mcp]" --force 2>/dev/null || uv tool upgrade graphifyy 2>/dev/null || true
 graphify install --platform antigravity 2>/dev/null || true
 
 # 3. context-mode (Higiene de Contexto)
@@ -114,7 +114,8 @@ servers["graphify"] = {
 
 with open(mcp_file, "w", encoding="utf-8") as f:
     json.dump(data, f, indent=2, ensure_ascii=False)
-print("  ✓ mcp_config.json atualizado com context-mode e graphify")
+os.chmod(mcp_file, 0o600)
+print("  ✓ mcp_config.json atualizado com context-mode e graphify (0600)")
 PYEOF
 
 # 4. Clonar / Atualizar Skills Públicas
@@ -280,6 +281,10 @@ if [ -d "$SCRIPT_DIR/rules" ]; then
 fi
 
 # 7.1 Sincronizar hooks.json com Unified Guardrails Dispatcher consolidado
+if [ -f "$HOME/.gemini/config/mcp_config.json" ]; then
+    chmod 600 "$HOME/.gemini/config/mcp_config.json"
+    echo "  ✓ permissão 0600 garantida em ~/.gemini/config/mcp_config.json"
+fi
 echo "⚙️  Configurando ~/.gemini/config/hooks.json..."
 python3 - << 'PYEOF'
 import json, os
@@ -303,7 +308,7 @@ new_hooks["unified-guardrails-dispatcher"] = {
     "enabled": True,
     "PreToolUse": [
         {
-            "matcher": "run_command|ctx_execute|ctx_batch_execute|ctx_execute_file|ctx_purge|call_mcp_tool|write_file|edit_file|write_to_file|replace_file_content|multi_replace_file_content",
+            "matcher": "run_command|run_workflow|ctx_execute|ctx_batch_execute|ctx_execute_file|ctx_purge|call_mcp_tool|write_file|edit_file|write_to_file|replace_file_content|multi_replace_file_content",
             "hooks": [
                 {
                     "type": "command",

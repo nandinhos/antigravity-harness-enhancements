@@ -15,6 +15,8 @@ Registro canônico de hipóteses, evidências empíricas (`OBSERVED`), decisões
 | **OPT-005** | `UNKNOWN` | `UNKNOWN (não registrado no CHANGELOG)` | `UNKNOWN (sem registro literal de ID)` | 2026-11-08 (`v3.0.0`) |
 | **HOOK-OPT-03** | `guardrails` / `tool use` | `UNKNOWN (não registrado no CHANGELOG)` | `PROMOVIDO` | 2026-11-14 (`v3.5.0`) |
 | **RULE-OPT-01** | `system prompt` / `rules` | `UNKNOWN (não registrado no CHANGELOG)` | `PROMOVIDO` | 2026-11-14 (`v3.4.0`) |
+| **RULE-OPT-02** | `system prompt` / `rules` | `Antigravity App v2.39.0 / CLI v1.5.16` | `PROMOVIDO` | 2026-12-10 (`RADAR-01`) |
+| **HOOK-OPT-04** | `guardrails` / `tool use` | `Antigravity App v2.40.0 / CLI v1.5.30` | `PROMOVIDO` | 2026-12-13 (`RADAR-2026-12-13`) |
 
 ---
 
@@ -82,3 +84,27 @@ Registro canônico de hipóteses, evidências empíricas (`OBSERVED`), decisões
   - Truncamento em `AGENTS.md` (`978 bytes` excedentes frente ao teto de `24.000 B`) zerado, preservando `32/32` cláusulas normativas obrigatórias e `138/138` no `ceh-doctor.sh --verify`.
 - **Status:** `PROMOVIDO` (ativo em `rules/` desde `v3.4.0`).
 - **Gatilho de revisão:** Reavaliar sempre que o orçamento combinado `always_on` aproximar-se do teto operacional (`22.000 B`), quando o Core incorporar/remover regras base ou quando novos modelos alterarem o teto de truncamento de instruções.
+
+### `RULE-OPT-02` — Escopo Determinístico `trigger: glob` para `macos-symlink-resolution.md`
+- **ID:** `RULE-OPT-02`
+- **Hipótese:** Migrar `rules/macos-symlink-resolution.md` (`1.310 B`) de `trigger: always_on` para `trigger: glob` (`"*test*.py, tests/**/*.py, **/test_*.py"`), conforme a especificação oficial em `antigravity.google/docs/rules.md`, preserva 100% da proteção em testes Python multi-plataforma enquanto remove `1.310 B` do carregamento fixo em todas as demais conversas.
+- **Componente *Harness²*:** `system prompt` / `rules` (`rules/macos-symlink-resolution.md`, sincronizado com `~/.gemini/config/rules/`).
+- **Modelo/Versão testado:** `Antigravity App v2.39.0 / CLI v1.5.16` (2026-12-10, acionado por `RADAR-01`).
+- **Evidência/Resultado (`OBSERVED`):**
+  - Fontes: `antigravity.google/docs/rules.md` (seção *Activation modes — `glob`*), `scripts/drift-check.sh --json` e `scripts/radar-check.py`.
+  - Carga fixa `always_on` combinada (Core + Enhancements): `21.910 B` (`99,6%` do teto de `22.000 B`, folga `90 B`) → **`20.600 B` (`93,6%`, folga `1.400 B`, `-1.310 B` / `-6,0%`)**.
+  - Zero perda de conteúdo normativo (regra continua ativa automaticamente via glob em arquivos de teste Python).
+- **Status:** `PROMOVIDO` (ativo em `rules/macos-symlink-resolution.md` e runtime local em 2026-12-10).
+- **Gatilho de revisão:** Reavaliar se surgirem testes em outras linguagens (ex.: Shell/Go/JS) fora do padrão `*.py` que sofram com symlinks `/var -> /private/var` no macOS ou se `antigravity.google/docs/rules.md` alterar a sintaxe do frontmatter `trigger: glob`.
+
+### `HOOK-OPT-04` — Hardening `0600` em `mcp_config.json` & Homologação AST *Top-Level Await* para `run_workflow`
+- **ID:** `HOOK-OPT-04`
+- **Hipótese:** Garantir permissão `0600` em `~/.gemini/config/mcp_config.json` no `bootstrap-workstation.sh` e incluir `run_workflow` no `matcher` de `hooks.json` + inspeção AST com `ast.PyCF_ALLOW_TOP_LEVEL_AWAIT` e suporte a listas estáticas em `subprocess.*` no `hooks_dispatcher.py` fecha dois gaps de segurança descobertos no ciclo `App v2.40.0 / CLI v1.5.30` sem adicionar `1 byte` em `always_on`.
+- **Componente *Harness²*:** `guardrails` / `tool use` (`hooks/hooks_dispatcher.py`, `bootstrap-workstation.sh`).
+- **Modelo/Versão testado:** `Antigravity App v2.40.0 / CLI v1.5.30` (2026-12-13).
+- **Evidência/Resultado (`OBSERVED`):**
+  - `~/.gemini/config/mcp_config.json` endurecido de `644` para `600` (comprovado via `stat`) em alinhamento ao `agy 1.5.29+` e `security-policy.md`.
+  - `run_workflow` homologado no `matcher` de `hooks.json` e testado com scripts legítimos (`top-level await`) e payloads hostis (`subprocess.run(['rm', '-rf', '/'])`, `.ceh/` write, `ScriptPath` inválido) em `tests/test_hooks_dispatcher_contract.py`.
+  - Impacto em `always_on`: **`0 B`** (`20.600 / 22.000 B`).
+- **Status:** `PROMOVIDO` (ativo em `hooks/hooks_dispatcher.py`, `bootstrap-workstation.sh` e `~/.gemini/config/` em 2026-12-13).
+- **Gatilho de revisão:** Reavaliar caso o runtime do Antigravity passe a aplicar nativamente análise estática de segurança em `run_workflow` antes de gerar o processo `python3` filho ou descontinue `mcp_config.json` em disco.

@@ -1,6 +1,7 @@
 ---
-trigger: always_on
-description: Resolução canônica de symlinks (/var -> /private/var) e hermeticidade de Git em testes multi-plataforma (macOS vs Linux).
+trigger: glob
+globs: "*test*.py, tests/**/*.py, **/test_*.py"
+description: "Resolução canônica de symlinks (/var -> /private/var) e hermeticidade de Git em testes multi-plataforma (macOS vs Linux)."
 ---
 
 # Regra: Resolução de Symlinks em Testes Multi-Plataforma (macOS vs Linux)

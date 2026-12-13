@@ -1,0 +1,355 @@
+{"ts": "2026-12-13T00:49:02Z", "terminal": "fernando-casa", "tool": "run_command", "decision": "allow", "latency_ms": 80.5, "rule": null, "stage": "elo3_3"}
+{"ts": "2026-12-13T00:49:16Z", "terminal": "fernando-casa", "tool": "edit_file", "decision": "allow", "latency_ms": 9.2, "rule": null, "stage": "passthrough"}
+{"ts": "2026-12-13T00:50:01Z", "terminal": "fernando-casa", "tool": "edit_file", "decision": "allow", "latency_ms": 9.12, "rule": null, "stage": "passthrough"}
+{"ts": "2026-12-13T00:50:11Z", "terminal": "fernando-casa", "tool": "edit_file", "decision": "allow", "latency_ms": 8.17, "rule": null, "stage": "passthrough"}
+{"ts": "2026-12-13T00:50:11Z", "terminal": "fernando-casa", "tool": "edit_file", "decision": "allow", "latency_ms": 9.72, "rule": null, "stage": "passthrough"}
+{"ts": "2026-12-13T00:50:31Z", "terminal": "fernando-casa", "tool": "edit_file", "decision": "allow", "latency_ms": 8.71, "rule": null, "stage": "passthrough"}
+{"ts": "2026-12-13T00:50:32Z", "terminal": "fernando-casa", "tool": "edit_file", "decision": "allow", "latency_ms": 8.15, "rule": null, "stage": "passthrough"}
+{"ts": "2026-12-13T00:50:45Z", "terminal": "fernando-casa", "tool": "edit_file", "decision": "allow", "latency_ms": 8.11, "rule": null, "stage": "passthrough"}
+{"ts": "2026-12-13T00:50:53Z", "terminal": "fernando-casa", "tool": "run_command", "decision": "allow", "latency_ms": 80.02, "rule": null, "stage": "elo3_3"}
+{"ts": "2026-12-13T00:51:14Z", "terminal": "fernando-casa", "tool": "run_command", "decision": "allow", "latency_ms": 79.41, "rule": null, "stage": "elo3_3"}
+{"ts": "2026-12-13T00:51:25Z", "terminal": "fernando-casa", "tool": "run_command", "decision": "allow", "latency_ms": 91.03, "rule": null, "stage": "elo3_3"}
+{"ts": "2026-12-13T03:25:37Z", "terminal": "fernando-casa", "tool": "run_command", "decision": "allow", "latency_ms": 104.31, "rule": null, "stage": "elo3_3"}
+{"ts": "2026-12-13T03:25:49Z", "terminal": "fernando-casa", "tool": "write_file", "decision": "allow", "latency_ms": 7.76, "rule": null, "stage": "passthrough"}
+{"ts": "2026-12-13T03:26:00Z", "terminal": "fernando-casa", "tool": "edit_file", "decision": "allow", "latency_ms": 8.38, "rule": null, "stage": "passthrough"}
+{"ts": "2026-12-13T03:26:14Z", "terminal": "fernando-casa", "tool": "edit_file", "decision": "allow", "latency_ms": 8.44, "rule": null, "stage": "passthrough"}
+{"ts": "2026-12-13T03:26:14Z", "terminal": "fernando-casa", "tool": "edit_file", "decision": "allow", "latency_ms": 8.86, "rule": null, "stage": "passthrough"}
+{"ts": "2026-12-13T03:26:48Z", "terminal": "fernando-casa", "tool": "edit_file", "decision": "allow", "latency_ms": 7.85, "rule": null, "stage": "passthrough"}
+{"ts": "2026-12-13T03:26:48Z", "terminal": "fernando-casa", "tool": "edit_file", "decision": "allow", "latency_ms": 8.19, "rule": null, "stage": "passthrough"}
+{"ts": "2026-12-13T03:26:48Z", "terminal": "fernando-casa", "tool": "edit_file", "decision": "allow", "latency_ms": 8.32, "rule": null, "stage": "passthrough"}
+{"ts": "2026-12-13T03:26:48Z", "terminal": "fernando-casa", "tool": "edit_file", "decision": "allow", "latency_ms": 8.3, "rule": null, "stage": "passthrough"}
+{"ts": "2026-12-13T03:27:01Z", "terminal": "fernando-casa", "tool": "edit_file", "decision": "allow", "latency_ms": 8.43, "rule": null, "stage": "passthrough"}
+{"ts": "2026-12-13T03:27:09Z", "terminal": "fernando-casa", "tool": "run_command", "decision": "allow", "latency_ms": 79.53, "rule": null, "stage": "elo3_3"}
+{"ts": "2026-12-13T03:27:33Z", "terminal": "fernando-casa", "tool": "run_command", "decision": "allow", "latency_ms": 75.52, "rule": null, "stage": "elo3_3"}
+{"ts": "2026-12-13T03:27:48Z", "terminal": "fernando-casa", "tool": "run_command", "decision": "allow", "latency_ms": 73.55, "rule": null, "stage": "elo3_3"}
+{"ts": "2026-12-13T03:56:40Z", "terminal": "fernando-casa", "tool": "run_command", "decision": "allow", "latency_ms": 89.17, "rule": null, "stage": "elo3_3"}
+{"ts": "2026-12-13T03:56:56Z", "terminal": "fernando-casa", "tool": "edit_file", "decision": "allow", "latency_ms": 8.8, "rule": null, "stage": "passthrough"}
+{"ts": "2026-12-13T03:57:14Z", "terminal": "fernando-casa", "tool": "edit_file", "decision": "allow", "latency_ms": 8.71, "rule": null, "stage": "passthrough"}
+{"ts": "2026-12-13T03:57:14Z", "terminal": "fernando-casa", "tool": "edit_file", "decision": "allow", "latency_ms": 9.45, "rule": null, "stage": "passthrough"}
+{"ts": "2026-12-13T03:57:46Z", "terminal": "fernando-casa", "tool": "edit_file", "decision": "allow", "latency_ms": 8.7, "rule": null, "stage": "passthrough"}
+{"ts": "2026-12-13T03:57:46Z", "terminal": "fernando-casa", "tool": "edit_file", "decision": "allow", "latency_ms": 9.06, "rule": null, "stage": "passthrough"}
+{"ts": "2026-12-13T03:57:46Z", "terminal": "fernando-casa", "tool": "edit_file", "decision": "allow", "latency_ms": 7.97, "rule": null, "stage": "passthrough"}
+{"ts": "2026-12-13T03:57:59Z", "terminal": "fernando-casa", "tool": "edit_file", "decision": "allow", "latency_ms": 8.34, "rule": null, "stage": "passthrough"}
+{"ts": "2026-12-13T03:58:08Z", "terminal": "fernando-casa", "tool": "run_command", "decision": "allow", "latency_ms": 79.77, "rule": null, "stage": "elo3_3"}
+{"ts": "2026-12-13T03:58:29Z", "terminal": "fernando-casa", "tool": "run_command", "decision": "allow", "latency_ms": 77.75, "rule": null, "stage": "elo3_3"}
+{"ts": "2026-12-13T03:58:42Z", "terminal": "fernando-casa", "tool": "run_command", "decision": "allow", "latency_ms": 96.49, "rule": null, "stage": "elo3_3"}
+{"ts": "2026-12-13T03:59:24Z", "terminal": "fernando-casa", "tool": "run_command", "decision": "allow", "latency_ms": 82.51, "rule": null, "stage": "elo3_3"}
+{"ts": "2026-12-13T04:02:32Z", "terminal": "fernando-casa", "tool": "run_command", "decision": "allow", "latency_ms": 87.92, "rule": null, "stage": "elo3_3"}
+{"ts": "2026-12-13T04:03:27Z", "terminal": "fernando-casa", "tool": "run_command", "decision": "allow", "latency_ms": 82.15, "rule": null, "stage": "elo3_3"}
+{"ts": "2026-12-13T04:03:42Z", "terminal": "fernando-casa", "tool": "edit_file", "decision": "allow", "latency_ms": 7.89, "rule": null, "stage": "passthrough"}
+{"ts": "2026-12-13T04:03:43Z", "terminal": "fernando-casa", "tool": "edit_file", "decision": "allow", "latency_ms": 7.9, "rule": null, "stage": "passthrough"}
+{"ts": "2026-12-13T04:03:43Z", "terminal": "fernando-casa", "tool": "edit_file", "decision": "allow", "latency_ms": 8.37, "rule": null, "stage": "passthrough"}
+{"ts": "2026-12-13T04:03:43Z", "terminal": "fernando-casa", "tool": "edit_file", "decision": "allow", "latency_ms": 8.49, "rule": null, "stage": "passthrough"}
+{"ts": "2026-12-13T04:04:00Z", "terminal": "fernando-casa", "tool": "edit_file", "decision": "allow", "latency_ms": 7.7, "rule": null, "stage": "passthrough"}
+{"ts": "2026-12-13T04:04:17Z", "terminal": "fernando-casa", "tool": "edit_file", "decision": "allow", "latency_ms": 8.76, "rule": null, "stage": "passthrough"}
+{"ts": "2026-12-13T04:04:17Z", "terminal": "fernando-casa", "tool": "edit_file", "decision": "allow", "latency_ms": 7.63, "rule": null, "stage": "passthrough"}
+{"ts": "2026-12-13T04:04:17Z", "terminal": "fernando-casa", "tool": "edit_file", "decision": "allow", "latency_ms": 8.37, "rule": null, "stage": "passthrough"}
+{"ts": "2026-12-13T04:04:17Z", "terminal": "fernando-casa", "tool": "edit_file", "decision": "allow", "latency_ms": 7.99, "rule": null, "stage": "passthrough"}
+{"ts": "2026-12-13T04:04:36Z", "terminal": "fernando-casa", "tool": "edit_file", "decision": "allow", "latency_ms": 9.18, "rule": null, "stage": "passthrough"}
+{"ts": "2026-12-13T04:05:05Z", "terminal": "fernando-casa", "tool": "edit_file", "decision": "allow", "latency_ms": 8.85, "rule": null, "stage": "passthrough"}
+{"ts": "2026-12-13T04:05:05Z", "terminal": "fernando-casa", "tool": "edit_file", "decision": "allow", "latency_ms": 9.05, "rule": null, "stage": "passthrough"}
+{"ts": "2026-12-13T04:05:19Z", "terminal": "fernando-casa", "tool": "edit_file", "decision": "allow", "latency_ms": 8.69, "rule": null, "stage": "passthrough"}
+{"ts": "2026-12-13T04:05:29Z", "terminal": "fernando-casa", "tool": "run_command", "decision": "allow", "latency_ms": 79.4, "rule": null, "stage": "elo3_3"}
+{"ts": "2026-12-13T04:05:48Z", "terminal": "fernando-casa", "tool": "edit_file", "decision": "allow", "latency_ms": 8.43, "rule": null, "stage": "passthrough"}
+{"ts": "2026-12-13T04:05:57Z", "terminal": "fernando-casa", "tool": "run_command", "decision": "allow", "latency_ms": 78.32, "rule": null, "stage": "elo3_3"}
+{"ts": "2026-12-13T04:06:22Z", "terminal": "fernando-casa", "tool": "run_command", "decision": "allow", "latency_ms": 97.68, "rule": null, "stage": "elo3_3"}
+{"ts": "2026-12-13T04:06:35Z", "terminal": "fernando-casa", "tool": "run_command", "decision": "allow", "latency_ms": 80.08, "rule": null, "stage": "elo3_3"}
+{"ts": "2026-12-13T04:12:00Z", "terminal": "fernando-casa", "tool": "run_command", "decision": "allow", "latency_ms": 97.99, "rule": null, "stage": "elo3_3"}
+{"ts": "2026-12-13T04:13:17Z", "terminal": "fernando-casa", "tool": "edit_file", "decision": "allow", "latency_ms": 8.18, "rule": null, "stage": "passthrough"}
+{"ts": "2026-12-13T04:13:17Z", "terminal": "fernando-casa", "tool": "edit_file", "decision": "allow", "latency_ms": 11.46, "rule": null, "stage": "passthrough"}
+{"ts": "2026-12-13T04:13:31Z", "terminal": "fernando-casa", "tool": "edit_file", "decision": "allow", "latency_ms": 8.18, "rule": null, "stage": "passthrough"}
+{"ts": "2026-12-13T04:13:31Z", "terminal": "fernando-casa", "tool": "edit_file", "decision": "allow", "latency_ms": 9.81, "rule": null, "stage": "passthrough"}
+{"ts": "2026-12-13T04:13:31Z", "terminal": "fernando-casa", "tool": "edit_file", "decision": "allow", "latency_ms": 8.73, "rule": null, "stage": "passthrough"}
+{"ts": "2026-12-13T04:13:45Z", "terminal": "fernando-casa", "tool": "run_command", "decision": "allow", "latency_ms": 78.91, "rule": null, "stage": "elo3_3"}
+{"ts": "2026-12-13T04:13:45Z", "terminal": "fernando-casa", "tool": "edit_file", "decision": "allow", "latency_ms": 9.03, "rule": null, "stage": "passthrough"}
+{"ts": "2026-12-13T04:13:56Z", "terminal": "fernando-casa", "tool": "run_command", "decision": "allow", "latency_ms": 125.5, "rule": null, "stage": "elo3_3"}
+{"ts": "2026-12-13T04:14:24Z", "terminal": "fernando-casa", "tool": "run_command", "decision": "allow", "latency_ms": 119.92, "rule": null, "stage": "elo3_3"}
+{"ts": "2026-12-13T04:14:38Z", "terminal": "fernando-casa", "tool": "run_command", "decision": "allow", "latency_ms": 116.28, "rule": null, "stage": "elo3_3"}
+{"ts": "2026-12-13T04:25:16Z", "terminal": "fernando-casa", "tool": "run_command", "decision": "allow", "latency_ms": 90.96, "rule": null, "stage": "elo3_3"}
+{"ts": "2026-12-13T04:30:06Z", "terminal": "fernando-casa", "tool": "edit_file", "decision": "allow", "latency_ms": 8.56, "rule": null, "stage": "passthrough"}
+{"ts": "2026-12-13T04:30:07Z", "terminal": "fernando-casa", "tool": "edit_file", "decision": "allow", "latency_ms": 8.22, "rule": null, "stage": "passthrough"}
+{"ts": "2026-12-13T04:30:07Z", "terminal": "fernando-casa", "tool": "edit_file", "decision": "allow", "latency_ms": 8.77, "rule": null, "stage": "passthrough"}
+{"ts": "2026-12-13T04:30:27Z", "terminal": "fernando-casa", "tool": "edit_file", "decision": "allow", "latency_ms": 8.36, "rule": null, "stage": "passthrough"}
+{"ts": "2026-12-13T04:30:27Z", "terminal": "fernando-casa", "tool": "edit_file", "decision": "allow", "latency_ms": 10.15, "rule": null, "stage": "passthrough"}
+{"ts": "2026-12-13T04:30:27Z", "terminal": "fernando-casa", "tool": "edit_file", "decision": "allow", "latency_ms": 8.44, "rule": null, "stage": "passthrough"}
+{"ts": "2026-12-13T04:30:42Z", "terminal": "fernando-casa", "tool": "edit_file", "decision": "allow", "latency_ms": 8.53, "rule": null, "stage": "passthrough"}
+{"ts": "2026-12-13T04:31:06Z", "terminal": "fernando-casa", "tool": "run_command", "decision": "allow", "latency_ms": 77.95, "rule": null, "stage": "elo3_3"}
+{"ts": "2026-12-13T04:31:28Z", "terminal": "fernando-casa", "tool": "edit_file", "decision": "allow", "latency_ms": 8.27, "rule": null, "stage": "passthrough"}
+{"ts": "2026-12-13T04:31:44Z", "terminal": "fernando-casa", "tool": "edit_file", "decision": "allow", "latency_ms": 8.8, "rule": null, "stage": "passthrough"}
+{"ts": "2026-12-13T04:31:44Z", "terminal": "fernando-casa", "tool": "edit_file", "decision": "allow", "latency_ms": 8.61, "rule": null, "stage": "passthrough"}
+{"ts": "2026-12-13T04:32:00Z", "terminal": "fernando-casa", "tool": "edit_file", "decision": "allow", "latency_ms": 8.5, "rule": null, "stage": "passthrough"}
+{"ts": "2026-12-13T04:32:12Z", "terminal": "fernando-casa", "tool": "run_command", "decision": "allow", "latency_ms": 86.76, "rule": null, "stage": "elo3_3"}
+{"ts": "2026-12-13T04:32:29Z", "terminal": "fernando-casa", "tool": "edit_file", "decision": "allow", "latency_ms": 9.26, "rule": null, "stage": "passthrough"}
+{"ts": "2026-12-13T04:32:41Z", "terminal": "fernando-casa", "tool": "run_command", "decision": "allow", "latency_ms": 80.88, "rule": null, "stage": "elo3_3"}
+{"ts": "2026-12-13T04:33:16Z", "terminal": "fernando-casa", "tool": "run_command", "decision": "allow", "latency_ms": 79.96, "rule": null, "stage": "elo3_3"}
+{"ts": "2026-12-13T04:33:28Z", "terminal": "fernando-casa", "tool": "edit_file", "decision": "allow", "latency_ms": 7.81, "rule": null, "stage": "passthrough"}
+{"ts": "2026-12-13T04:33:40Z", "terminal": "fernando-casa", "tool": "run_command", "decision": "allow", "latency_ms": 79.4, "rule": null, "stage": "elo3_3"}
+{"ts": "2026-12-13T04:33:43Z", "terminal": "fernando-casa", "tool": "run_command", "decision": "allow", "latency_ms": 16.08, "rule": null, "stage": "elo3_1"}
+{"ts": "2026-12-13T04:34:02Z", "terminal": "fernando-casa", "tool": "run_command", "decision": "allow", "latency_ms": 77.74, "rule": null, "stage": "elo3_3"}
+{"ts": "2026-12-13T04:34:14Z", "terminal": "fernando-casa", "tool": "run_command", "decision": "allow", "latency_ms": 86.74, "rule": null, "stage": "elo3_3"}
+{"ts": "2026-12-13T04:53:38Z", "terminal": "fernando-casa", "tool": "run_command", "decision": "allow", "latency_ms": 75.61, "rule": null, "stage": "elo3_3"}
+{"ts": "2026-12-13T04:53:48Z", "terminal": "fernando-casa", "tool": "run_command", "decision": "allow", "latency_ms": 76.25, "rule": null, "stage": "elo3_3"}
+{"ts": "2026-12-13T04:53:59Z", "terminal": "fernando-casa", "tool": "edit_file", "decision": "allow", "latency_ms": 8.68, "rule": null, "stage": "passthrough"}
+{"ts": "2026-12-13T04:54:27Z", "terminal": "fernando-casa", "tool": "write_file", "decision": "allow", "latency_ms": 8.84, "rule": null, "stage": "passthrough"}
+{"ts": "2026-12-13T04:54:27Z", "terminal": "fernando-casa", "tool": "write_file", "decision": "allow", "latency_ms": 8.96, "rule": null, "stage": "passthrough"}
+{"ts": "2026-12-13T04:54:40Z", "terminal": "fernando-casa", "tool": "write_file", "decision": "allow", "latency_ms": 7.77, "rule": null, "stage": "passthrough"}
+{"ts": "2026-12-13T04:54:46Z", "terminal": "fernando-casa", "tool": "run_command", "decision": "allow", "latency_ms": 17.32, "rule": null, "stage": "elo3_1"}
+{"ts": "2026-12-13T04:54:52Z", "terminal": "fernando-casa", "tool": "edit_file", "decision": "allow", "latency_ms": 10.57, "rule": null, "stage": "passthrough"}
+{"ts": "2026-12-13T04:54:57Z", "terminal": "fernando-casa", "tool": "run_command", "decision": "allow", "latency_ms": 76.59, "rule": null, "stage": "elo3_3"}
+{"ts": "2026-12-13T04:55:03Z", "terminal": "fernando-casa", "tool": "edit_file", "decision": "allow", "latency_ms": 8.83, "rule": null, "stage": "passthrough"}
+{"ts": "2026-12-13T04:55:10Z", "terminal": "fernando-casa", "tool": "run_command", "decision": "allow", "latency_ms": 80.03, "rule": null, "stage": "elo3_3"}
+{"ts": "2026-12-13T04:55:35Z", "terminal": "fernando-casa", "tool": "run_command", "decision": "allow", "latency_ms": 77.83, "rule": null, "stage": "elo3_3"}
+{"ts": "2026-12-13T04:55:43Z", "terminal": "fernando-casa", "tool": "run_command", "decision": "allow", "latency_ms": 82.19, "rule": null, "stage": "elo3_3"}
+{"ts": "2026-12-13T04:55:49Z", "terminal": "fernando-casa", "tool": "run_command", "decision": "allow", "latency_ms": 16.5, "rule": null, "stage": "elo3_1"}
+{"ts": "2026-12-13T04:57:43Z", "terminal": "fernando-casa", "tool": "run_command", "decision": "allow", "latency_ms": 82.2, "rule": null, "stage": "elo3_3"}
+{"ts": "2026-12-13T04:58:03Z", "terminal": "fernando-casa", "tool": "run_command", "decision": "allow", "latency_ms": 96.96, "rule": null, "stage": "elo3_3"}
+{"ts": "2026-12-13T04:58:19Z", "terminal": "fernando-casa", "tool": "run_command", "decision": "allow", "latency_ms": 80.73, "rule": null, "stage": "elo3_3"}
+{"ts": "2026-12-13T04:59:23Z", "terminal": "fernando-casa", "tool": "edit_file", "decision": "allow", "latency_ms": 8.38, "rule": null, "stage": "passthrough"}
+{"ts": "2026-12-13T04:59:32Z", "terminal": "fernando-casa", "tool": "edit_file", "decision": "allow", "latency_ms": 8.93, "rule": null, "stage": "passthrough"}
+{"ts": "2026-12-13T04:59:43Z", "terminal": "fernando-casa", "tool": "edit_file", "decision": "allow", "latency_ms": 9.3, "rule": null, "stage": "passthrough"}
+{"ts": "2026-12-13T04:59:57Z", "terminal": "fernando-casa", "tool": "edit_file", "decision": "allow", "latency_ms": 7.75, "rule": null, "stage": "passthrough"}
+{"ts": "2026-12-13T05:00:07Z", "terminal": "fernando-casa", "tool": "edit_file", "decision": "allow", "latency_ms": 8.37, "rule": null, "stage": "passthrough"}
+{"ts": "2026-12-13T05:00:24Z", "terminal": "fernando-casa", "tool": "edit_file", "decision": "allow", "latency_ms": 8.61, "rule": null, "stage": "passthrough"}
+{"ts": "2026-12-13T05:00:44Z", "terminal": "fernando-casa", "tool": "write_file", "decision": "allow", "latency_ms": 8.51, "rule": null, "stage": "passthrough"}
+{"ts": "2026-12-13T05:00:53Z", "terminal": "fernando-casa", "tool": "edit_file", "decision": "allow", "latency_ms": 8.31, "rule": null, "stage": "passthrough"}
+{"ts": "2026-12-13T05:00:59Z", "terminal": "fernando-casa", "tool": "run_command", "decision": "allow", "latency_ms": 81.13, "rule": null, "stage": "elo3_3"}
+{"ts": "2026-12-13T05:01:16Z", "terminal": "fernando-casa", "tool": "run_command", "decision": "allow", "latency_ms": 90.36, "rule": null, "stage": "elo3_3"}
+{"ts": "2026-12-13T05:01:25Z", "terminal": "fernando-casa", "tool": "run_command", "decision": "allow", "latency_ms": 77.49, "rule": null, "stage": "elo3_3"}
+{"ts": "2026-12-13T05:11:19Z", "terminal": "fernando-casa", "tool": "run_command", "decision": "allow", "latency_ms": 83.49, "rule": null, "stage": "elo3_3"}
+{"ts": "2026-12-13T05:11:19Z", "terminal": "fernando-casa", "tool": "run_command", "decision": "allow", "latency_ms": 83.51, "rule": null, "stage": "elo3_3"}
+{"ts": "2026-12-13T05:11:19Z", "terminal": "fernando-casa", "tool": "run_command", "decision": "allow", "latency_ms": 82.13, "rule": null, "stage": "elo3_3"}
+{"ts": "2026-12-13T05:11:29Z", "terminal": "fernando-casa", "tool": "run_command", "decision": "allow", "latency_ms": 79.87, "rule": null, "stage": "elo3_3"}
+{"ts": "2026-12-13T05:11:29Z", "terminal": "fernando-casa", "tool": "run_command", "decision": "allow", "latency_ms": 80.65, "rule": null, "stage": "elo3_3"}
+{"ts": "2026-12-13T05:11:29Z", "terminal": "fernando-casa", "tool": "run_command", "decision": "allow", "latency_ms": 78.29, "rule": null, "stage": "elo3_3"}
+{"ts": "2026-12-13T05:11:30Z", "terminal": "fernando-casa", "tool": "run_command", "decision": "allow", "latency_ms": 77.04, "rule": null, "stage": "elo3_3"}
+{"ts": "2026-12-13T05:11:42Z", "terminal": "fernando-casa", "tool": "run_command", "decision": "allow", "latency_ms": 89.73, "rule": null, "stage": "elo3_3"}
+{"ts": "2026-12-13T05:11:42Z", "terminal": "fernando-casa", "tool": "run_command", "decision": "allow", "latency_ms": 22.28, "rule": null, "stage": "elo3_1"}
+{"ts": "2026-12-13T05:11:50Z", "terminal": "fernando-casa", "tool": "run_command", "decision": "allow", "latency_ms": 79.28, "rule": null, "stage": "elo3_3"}
+{"ts": "2026-12-13T05:11:59Z", "terminal": "fernando-casa", "tool": "run_command", "decision": "allow", "latency_ms": 80.66, "rule": null, "stage": "elo3_3"}
+{"ts": "2026-12-13T05:12:08Z", "terminal": "fernando-casa", "tool": "run_command", "decision": "allow", "latency_ms": 76.07, "rule": null, "stage": "elo3_3"}
+{"ts": "2026-12-13T05:12:18Z", "terminal": "fernando-casa", "tool": "run_command", "decision": "allow", "latency_ms": 78.86, "rule": null, "stage": "elo3_3"}
+{"ts": "2026-12-13T05:12:30Z", "terminal": "fernando-casa", "tool": "run_command", "decision": "allow", "latency_ms": 84.25, "rule": null, "stage": "elo3_3"}
+{"ts": "2026-12-13T05:13:25Z", "terminal": "fernando-casa", "tool": "run_command", "decision": "allow", "latency_ms": 81.31, "rule": null, "stage": "elo3_3"}
+{"ts": "2026-12-13T05:15:04Z", "terminal": "fernando-casa", "tool": "edit_file", "decision": "allow", "latency_ms": 8.18, "rule": null, "stage": "passthrough"}
+{"ts": "2026-12-13T05:15:13Z", "terminal": "fernando-casa", "tool": "run_command", "decision": "allow", "latency_ms": 15.39, "rule": null, "stage": "elo3_1"}
+{"ts": "2026-12-13T05:15:21Z", "terminal": "fernando-casa", "tool": "run_command", "decision": "allow", "latency_ms": 76.84, "rule": null, "stage": "elo3_3"}
+{"ts": "2026-12-13T05:15:28Z", "terminal": "fernando-casa", "tool": "edit_file", "decision": "allow", "latency_ms": 8.48, "rule": null, "stage": "passthrough"}
+{"ts": "2026-12-13T05:15:34Z", "terminal": "fernando-casa", "tool": "run_command", "decision": "allow", "latency_ms": 15.66, "rule": null, "stage": "elo3_1"}
+{"ts": "2026-12-13T05:15:50Z", "terminal": "fernando-casa", "tool": "edit_file", "decision": "allow", "latency_ms": 7.87, "rule": null, "stage": "passthrough"}
+{"ts": "2026-12-13T05:16:05Z", "terminal": "fernando-casa", "tool": "edit_file", "decision": "allow", "latency_ms": 8.09, "rule": null, "stage": "passthrough"}
+{"ts": "2026-12-13T05:16:15Z", "terminal": "fernando-casa", "tool": "edit_file", "decision": "allow", "latency_ms": 9.11, "rule": null, "stage": "passthrough"}
+{"ts": "2026-12-13T05:16:22Z", "terminal": "fernando-casa", "tool": "run_command", "decision": "allow", "latency_ms": 15.79, "rule": null, "stage": "elo3_1"}
+{"ts": "2026-12-13T05:16:32Z", "terminal": "fernando-casa", "tool": "run_command", "decision": "allow", "latency_ms": 80.31, "rule": null, "stage": "elo3_3"}
+{"ts": "2026-12-13T05:16:52Z", "terminal": "fernando-casa", "tool": "edit_file", "decision": "allow", "latency_ms": 8.05, "rule": null, "stage": "passthrough"}
+{"ts": "2026-12-13T05:16:59Z", "terminal": "fernando-casa", "tool": "run_command", "decision": "allow", "latency_ms": 79.43, "rule": null, "stage": "elo3_3"}
+{"ts": "2026-12-13T05:17:26Z", "terminal": "fernando-casa", "tool": "run_command", "decision": "allow", "latency_ms": 82.16, "rule": null, "stage": "elo3_3"}
+{"ts": "2026-12-13T05:17:37Z", "terminal": "fernando-casa", "tool": "run_command", "decision": "allow", "latency_ms": 81.32, "rule": null, "stage": "elo3_3"}
+{"ts": "2026-12-13T05:22:50Z", "terminal": "fernando-casa", "tool": "run_command", "decision": "allow", "latency_ms": 15.52, "rule": null, "stage": "elo3_1"}
+{"ts": "2026-12-13T05:23:03Z", "terminal": "fernando-casa", "tool": "call_mcp_tool", "decision": "allow", "latency_ms": 1.16, "rule": null, "stage": "passthrough"}
+{"ts": "2026-12-13T05:23:11Z", "terminal": "fernando-casa", "tool": "run_command", "decision": "allow", "latency_ms": 22.34, "rule": null, "stage": "elo3_1"}
+{"ts": "2026-12-13T05:36:37Z", "terminal": "fernando-casa", "tool": "run_command", "decision": "allow", "latency_ms": 83.23, "rule": null, "stage": "elo3_3"}
+{"ts": "2026-12-13T05:36:37Z", "terminal": "fernando-casa", "tool": "run_command", "decision": "allow", "latency_ms": 17.62, "rule": null, "stage": "elo3_1"}
+{"ts": "2026-12-13T05:36:50Z", "terminal": "fernando-casa", "tool": "run_command", "decision": "allow", "latency_ms": 80.52, "rule": null, "stage": "elo3_3"}
+{"ts": "2026-12-13T05:36:51Z", "terminal": "fernando-casa", "tool": "run_command", "decision": "allow", "latency_ms": 91.58, "rule": null, "stage": "elo3_3"}
+{"ts": "2026-12-13T05:37:23Z", "terminal": "fernando-casa", "tool": "run_command", "decision": "allow", "latency_ms": 75.32, "rule": null, "stage": "elo3_3"}
+{"ts": "2026-12-13T05:40:38Z", "terminal": "fernando-casa", "tool": "run_command", "decision": "allow", "latency_ms": 81.89, "rule": null, "stage": "elo3_3"}
+{"ts": "2026-12-13T05:40:49Z", "terminal": "fernando-casa", "tool": "run_command", "decision": "allow", "latency_ms": 76.55, "rule": null, "stage": "elo3_3"}
+{"ts": "2026-12-13T05:41:15Z", "terminal": "fernando-casa", "tool": "run_command", "decision": "allow", "latency_ms": 75.05, "rule": null, "stage": "elo3_3"}
+{"ts": "2026-12-13T05:50:46Z", "terminal": "fernando-casa", "tool": "run_command", "decision": "allow", "latency_ms": 78.44, "rule": null, "stage": "elo3_3"}
+{"ts": "2026-12-13T05:50:47Z", "terminal": "fernando-casa", "tool": "run_command", "decision": "allow", "latency_ms": 80.96, "rule": null, "stage": "elo3_3"}
+{"ts": "2026-12-13T05:50:48Z", "terminal": "fernando-casa", "tool": "run_command", "decision": "allow", "latency_ms": 76.83, "rule": null, "stage": "elo3_3"}
+{"ts": "2026-12-13T05:50:48Z", "terminal": "fernando-casa", "tool": "run_command", "decision": "allow", "latency_ms": 75.64, "rule": null, "stage": "elo3_3"}
+{"ts": "2026-12-13T05:50:48Z", "terminal": "fernando-casa", "tool": "run_command", "decision": "allow", "latency_ms": 80.51, "rule": null, "stage": "elo3_3"}
+{"ts": "2026-12-13T05:50:48Z", "terminal": "fernando-casa", "tool": "run_command", "decision": "allow", "latency_ms": 79.69, "rule": null, "stage": "elo3_3"}
+{"ts": "2026-12-13T05:50:48Z", "terminal": "fernando-casa", "tool": "run_command", "decision": "allow", "latency_ms": 80.39, "rule": null, "stage": "elo3_3"}
+{"ts": "2026-12-13T05:50:51Z", "terminal": "fernando-casa", "tool": "run_command", "decision": "allow", "latency_ms": 81.58, "rule": null, "stage": "elo3_3"}
+{"ts": "2026-12-13T05:50:54Z", "terminal": "fernando-casa", "tool": "write_file", "decision": "allow", "latency_ms": 7.8, "rule": null, "stage": "passthrough"}
+{"ts": "2026-12-13T05:50:57Z", "terminal": "fernando-casa", "tool": "run_command", "decision": "allow", "latency_ms": 74.85, "rule": null, "stage": "elo3_3"}
+{"ts": "2026-12-13T05:51:05Z", "terminal": "fernando-casa", "tool": "run_command", "decision": "allow", "latency_ms": 80.08, "rule": null, "stage": "elo3_3"}
+{"ts": "2026-12-13T05:51:07Z", "terminal": "fernando-casa", "tool": "edit_file", "decision": "allow", "latency_ms": 8.75, "rule": null, "stage": "passthrough"}
+{"ts": "2026-12-13T05:51:08Z", "terminal": "fernando-casa", "tool": "edit_file", "decision": "allow", "latency_ms": 8.1, "rule": null, "stage": "passthrough"}
+{"ts": "2026-12-13T05:51:08Z", "terminal": "fernando-casa", "tool": "edit_file", "decision": "allow", "latency_ms": 8.3, "rule": null, "stage": "passthrough"}
+{"ts": "2026-12-13T05:51:08Z", "terminal": "fernando-casa", "tool": "edit_file", "decision": "allow", "latency_ms": 8.69, "rule": null, "stage": "passthrough"}
+{"ts": "2026-12-13T05:51:08Z", "terminal": "fernando-casa", "tool": "edit_file", "decision": "allow", "latency_ms": 7.93, "rule": null, "stage": "passthrough"}
+{"ts": "2026-12-13T05:51:12Z", "terminal": "fernando-casa", "tool": "run_command", "decision": "allow", "latency_ms": 79.41, "rule": null, "stage": "elo3_3"}
+{"ts": "2026-12-13T05:51:12Z", "terminal": "fernando-casa", "tool": "run_command", "decision": "allow", "latency_ms": 73.58, "rule": null, "stage": "elo3_3"}
+{"ts": "2026-12-13T05:51:14Z", "terminal": "fernando-casa", "tool": "edit_file", "decision": "allow", "latency_ms": 7.38, "rule": null, "stage": "passthrough"}
+{"ts": "2026-12-13T05:51:14Z", "terminal": "fernando-casa", "tool": "edit_file", "decision": "allow", "latency_ms": 8.31, "rule": null, "stage": "passthrough"}
+{"ts": "2026-12-13T05:51:21Z", "terminal": "fernando-casa", "tool": "edit_file", "decision": "allow", "latency_ms": 8.26, "rule": null, "stage": "passthrough"}
+{"ts": "2026-12-13T05:51:38Z", "terminal": "fernando-casa", "tool": "edit_file", "decision": "allow", "latency_ms": 7.81, "rule": null, "stage": "passthrough"}
+{"ts": "2026-12-13T05:51:45Z", "terminal": "fernando-casa", "tool": "edit_file", "decision": "allow", "latency_ms": 7.91, "rule": null, "stage": "passthrough"}
+{"ts": "2026-12-13T05:51:49Z", "terminal": "fernando-casa", "tool": "run_command", "decision": "allow", "latency_ms": 16.52, "rule": null, "stage": "elo3_1"}
+{"ts": "2026-12-13T05:51:54Z", "terminal": "fernando-casa", "tool": "edit_file", "decision": "allow", "latency_ms": 7.77, "rule": null, "stage": "passthrough"}
+{"ts": "2026-12-13T05:52:17Z", "terminal": "fernando-casa", "tool": "edit_file", "decision": "allow", "latency_ms": 11.41, "rule": null, "stage": "passthrough"}
+{"ts": "2026-12-13T05:52:24Z", "terminal": "fernando-casa", "tool": "run_command", "decision": "allow", "latency_ms": 89.68, "rule": null, "stage": "elo3_3"}
+{"ts": "2026-12-13T05:52:39Z", "terminal": "fernando-casa", "tool": "run_command", "decision": "allow", "latency_ms": 81.38, "rule": null, "stage": "elo3_3"}
+{"ts": "2026-12-13T05:52:49Z", "terminal": "fernando-casa", "tool": "run_command", "decision": "allow", "latency_ms": 75.84, "rule": null, "stage": "elo3_3"}
+{"ts": "2026-12-13T05:52:58Z", "terminal": "fernando-casa", "tool": "run_command", "decision": "allow", "latency_ms": 74.08, "rule": null, "stage": "elo3_3"}
+{"ts": "2026-12-13T05:53:06Z", "terminal": "fernando-casa", "tool": "run_command", "decision": "allow", "latency_ms": 76.03, "rule": null, "stage": "elo3_3"}
+{"ts": "2026-12-13T05:53:06Z", "terminal": "fernando-casa", "tool": "run_command", "decision": "allow", "latency_ms": 75.82, "rule": null, "stage": "elo3_3"}
+{"ts": "2026-12-13T05:53:07Z", "terminal": "fernando-casa", "tool": "run_command", "decision": "allow", "latency_ms": 77.13, "rule": null, "stage": "elo3_3"}
+{"ts": "2026-12-13T05:53:10Z", "terminal": "fernando-casa", "tool": "edit_file", "decision": "allow", "latency_ms": 7.7, "rule": null, "stage": "passthrough"}
+{"ts": "2026-12-13T05:53:11Z", "terminal": "fernando-casa", "tool": "run_command", "decision": "allow", "latency_ms": 14.97, "rule": null, "stage": "elo3_1"}
+{"ts": "2026-12-13T05:53:16Z", "terminal": "fernando-casa", "tool": "run_command", "decision": "allow", "latency_ms": 73.08, "rule": null, "stage": "elo3_3"}
+{"ts": "2026-12-13T05:53:39Z", "terminal": "fernando-casa", "tool": "edit_file", "decision": "allow", "latency_ms": 8.93, "rule": null, "stage": "passthrough"}
+{"ts": "2026-12-13T05:53:44Z", "terminal": "fernando-casa", "tool": "run_command", "decision": "allow", "latency_ms": 76.48, "rule": null, "stage": "elo3_3"}
+{"ts": "2026-12-13T05:53:47Z", "terminal": "fernando-casa", "tool": "edit_file", "decision": "allow", "latency_ms": 10.37, "rule": null, "stage": "passthrough"}
+{"ts": "2026-12-13T05:53:49Z", "terminal": "fernando-casa", "tool": "run_command", "decision": "allow", "latency_ms": 78.5, "rule": null, "stage": "elo3_3"}
+{"ts": "2026-12-13T05:54:02Z", "terminal": "fernando-casa", "tool": "run_command", "decision": "allow", "latency_ms": 79.39, "rule": null, "stage": "elo3_3"}
+{"ts": "2026-12-13T05:54:09Z", "terminal": "fernando-casa", "tool": "edit_file", "decision": "allow", "latency_ms": 8.56, "rule": null, "stage": "passthrough"}
+{"ts": "2026-12-13T05:54:12Z", "terminal": "fernando-casa", "tool": "run_command", "decision": "allow", "latency_ms": 77.46, "rule": null, "stage": "elo3_3"}
+{"ts": "2026-12-13T05:54:21Z", "terminal": "fernando-casa", "tool": "run_command", "decision": "allow", "latency_ms": 75.29, "rule": null, "stage": "elo3_3"}
+{"ts": "2026-12-13T05:54:28Z", "terminal": "fernando-casa", "tool": "edit_file", "decision": "allow", "latency_ms": 7.48, "rule": null, "stage": "passthrough"}
+{"ts": "2026-12-13T05:54:31Z", "terminal": "fernando-casa", "tool": "run_command", "decision": "allow", "latency_ms": 78.98, "rule": null, "stage": "elo3_3"}
+{"ts": "2026-12-13T05:55:16Z", "terminal": "fernando-casa", "tool": "run_command", "decision": "allow", "latency_ms": 77.18, "rule": null, "stage": "elo3_3"}
+{"ts": "2026-12-13T05:55:28Z", "terminal": "fernando-casa", "tool": "run_command", "decision": "allow", "latency_ms": 79.44, "rule": null, "stage": "elo3_3"}
+{"ts": "2026-12-13T06:08:40Z", "terminal": "fernando-casa", "tool": "call_mcp_tool", "decision": "allow", "latency_ms": 1.29, "rule": null, "stage": "passthrough"}
+{"ts": "2026-12-13T06:08:40Z", "terminal": "fernando-casa", "tool": "call_mcp_tool", "decision": "allow", "latency_ms": 1.29, "rule": null, "stage": "passthrough"}
+{"ts": "2026-12-13T06:08:40Z", "terminal": "fernando-casa", "tool": "call_mcp_tool", "decision": "allow", "latency_ms": 1.27, "rule": null, "stage": "passthrough"}
+{"ts": "2026-12-13T06:08:40Z", "terminal": "fernando-casa", "tool": "call_mcp_tool", "decision": "allow", "latency_ms": 1.35, "rule": null, "stage": "passthrough"}
+{"ts": "2026-12-13T06:08:41Z", "terminal": "fernando-casa", "tool": "call_mcp_tool", "decision": "allow", "latency_ms": 1.31, "rule": null, "stage": "passthrough"}
+{"ts": "2026-12-13T06:08:52Z", "terminal": "fernando-casa", "tool": "run_command", "decision": "allow", "latency_ms": 23.2, "rule": null, "stage": "elo3_1"}
+{"ts": "2026-12-13T06:09:02Z", "terminal": "fernando-casa", "tool": "run_command", "decision": "allow", "latency_ms": 79.92, "rule": null, "stage": "elo3_3"}
+{"ts": "2026-12-13T06:09:14Z", "terminal": "fernando-casa", "tool": "run_command", "decision": "allow", "latency_ms": 85.01, "rule": null, "stage": "elo3_3"}
+{"ts": "2026-12-13T06:09:20Z", "terminal": "fernando-casa", "tool": "run_command", "decision": "allow", "latency_ms": 79.5, "rule": null, "stage": "elo3_3"}
+{"ts": "2026-12-13T06:09:20Z", "terminal": "fernando-casa", "tool": "run_command", "decision": "allow", "latency_ms": 78.56, "rule": null, "stage": "elo3_3"}
+{"ts": "2026-12-13T06:09:34Z", "terminal": "fernando-casa", "tool": "run_command", "decision": "allow", "latency_ms": 18.11, "rule": null, "stage": "elo3_1"}
+{"ts": "2026-12-13T06:09:34Z", "terminal": "fernando-casa", "tool": "run_command", "decision": "allow", "latency_ms": 94.74, "rule": null, "stage": "elo3_3"}
+{"ts": "2026-12-13T06:09:48Z", "terminal": "fernando-casa", "tool": "run_command", "decision": "allow", "latency_ms": 91.95, "rule": null, "stage": "elo3_3"}
+{"ts": "2026-12-13T06:09:48Z", "terminal": "fernando-casa", "tool": "run_command", "decision": "allow", "latency_ms": 17.0, "rule": null, "stage": "elo3_1"}
+{"ts": "2026-12-13T06:09:49Z", "terminal": "fernando-casa", "tool": "run_command", "decision": "allow", "latency_ms": 16.49, "rule": null, "stage": "elo3_1"}
+{"ts": "2026-12-13T06:10:14Z", "terminal": "fernando-casa", "tool": "run_command", "decision": "allow", "latency_ms": 97.03, "rule": null, "stage": "elo3_3"}
+{"ts": "2026-12-13T06:10:15Z", "terminal": "fernando-casa", "tool": "run_command", "decision": "allow", "latency_ms": 20.33, "rule": null, "stage": "elo3_1"}
+{"ts": "2026-12-13T06:10:31Z", "terminal": "fernando-casa", "tool": "run_command", "decision": "allow", "latency_ms": 81.04, "rule": null, "stage": "elo3_3"}
+{"ts": "2026-12-13T06:10:32Z", "terminal": "fernando-casa", "tool": "run_command", "decision": "allow", "latency_ms": 82.53, "rule": null, "stage": "elo3_3"}
+{"ts": "2026-12-13T06:10:47Z", "terminal": "fernando-casa", "tool": "run_command", "decision": "allow", "latency_ms": 80.48, "rule": null, "stage": "elo3_3"}
+{"ts": "2026-12-13T06:10:58Z", "terminal": "fernando-casa", "tool": "run_command", "decision": "allow", "latency_ms": 78.24, "rule": null, "stage": "elo3_3"}
+{"ts": "2026-12-13T06:11:17Z", "terminal": "fernando-casa", "tool": "run_command", "decision": "allow", "latency_ms": 15.16, "rule": null, "stage": "elo3_1"}
+{"ts": "2026-12-13T06:15:19Z", "terminal": "fernando-casa", "tool": "run_command", "decision": "allow", "latency_ms": 83.65, "rule": null, "stage": "elo3_3"}
+{"ts": "2026-12-13T06:15:20Z", "terminal": "fernando-casa", "tool": "run_command", "decision": "allow", "latency_ms": 17.22, "rule": null, "stage": "elo3_1"}
+{"ts": "2026-12-13T06:16:11Z", "terminal": "fernando-casa", "tool": "run_command", "decision": "allow", "latency_ms": 80.45, "rule": null, "stage": "elo3_3"}
+{"ts": "2026-12-13T06:17:03Z", "terminal": "fernando-casa", "tool": "run_command", "decision": "allow", "latency_ms": 18.68, "rule": null, "stage": "elo3_1"}
+{"ts": "2026-12-13T06:17:03Z", "terminal": "fernando-casa", "tool": "run_command", "decision": "allow", "latency_ms": 75.94, "rule": null, "stage": "elo3_3"}
+{"ts": "2026-12-13T06:17:18Z", "terminal": "fernando-casa", "tool": "run_command", "decision": "allow", "latency_ms": 20.83, "rule": null, "stage": "elo3_1"}
+{"ts": "2026-12-13T06:17:32Z", "terminal": "fernando-casa", "tool": "run_command", "decision": "allow", "latency_ms": 73.83, "rule": null, "stage": "elo3_3"}
+{"ts": "2026-12-13T06:18:23Z", "terminal": "fernando-casa", "tool": "write_file", "decision": "allow", "latency_ms": 7.81, "rule": null, "stage": "passthrough"}
+{"ts": "2026-12-13T06:18:31Z", "terminal": "fernando-casa", "tool": "run_command", "decision": "allow", "latency_ms": 83.63, "rule": null, "stage": "elo3_3"}
+{"ts": "2026-12-13T06:18:35Z", "terminal": "fernando-casa", "tool": "run_command", "decision": "allow", "latency_ms": 77.95, "rule": null, "stage": "elo3_3"}
+{"ts": "2026-12-13T06:18:39Z", "terminal": "fernando-casa", "tool": "run_command", "decision": "allow", "latency_ms": 85.51, "rule": null, "stage": "elo3_3"}
+{"ts": "2026-12-13T06:18:48Z", "terminal": "fernando-casa", "tool": "run_command", "decision": "allow", "latency_ms": 98.75, "rule": null, "stage": "elo3_3"}
+{"ts": "2026-12-13T06:18:51Z", "terminal": "fernando-casa", "tool": "edit_file", "decision": "allow", "latency_ms": 8.68, "rule": null, "stage": "passthrough"}
+{"ts": "2026-12-13T06:18:56Z", "terminal": "fernando-casa", "tool": "edit_file", "decision": "allow", "latency_ms": 7.71, "rule": null, "stage": "passthrough"}
+{"ts": "2026-12-13T06:18:56Z", "terminal": "fernando-casa", "tool": "run_command", "decision": "allow", "latency_ms": 79.63, "rule": null, "stage": "elo3_3"}
+{"ts": "2026-12-13T06:18:58Z", "terminal": "fernando-casa", "tool": "edit_file", "decision": "allow", "latency_ms": 9.37, "rule": null, "stage": "passthrough"}
+{"ts": "2026-12-13T06:18:58Z", "terminal": "fernando-casa", "tool": "edit_file", "decision": "allow", "latency_ms": 8.31, "rule": null, "stage": "passthrough"}
+{"ts": "2026-12-13T06:19:04Z", "terminal": "fernando-casa", "tool": "run_command", "decision": "allow", "latency_ms": 84.75, "rule": null, "stage": "elo3_3"}
+{"ts": "2026-12-13T06:19:09Z", "terminal": "fernando-casa", "tool": "run_command", "decision": "allow", "latency_ms": 87.13, "rule": null, "stage": "elo3_3"}
+{"ts": "2026-12-13T06:19:21Z", "terminal": "fernando-casa", "tool": "run_command", "decision": "allow", "latency_ms": 86.68, "rule": null, "stage": "elo3_3"}
+{"ts": "2026-12-13T06:19:32Z", "terminal": "fernando-casa", "tool": "edit_file", "decision": "allow", "latency_ms": 8.55, "rule": null, "stage": "passthrough"}
+{"ts": "2026-12-13T06:19:37Z", "terminal": "fernando-casa", "tool": "run_command", "decision": "allow", "latency_ms": 18.43, "rule": null, "stage": "elo3_1"}
+{"ts": "2026-12-13T06:19:48Z", "terminal": "fernando-casa", "tool": "run_command", "decision": "allow", "latency_ms": 20.41, "rule": null, "stage": "elo3_1"}
+{"ts": "2026-12-13T06:19:57Z", "terminal": "fernando-casa", "tool": "run_command", "decision": "allow", "latency_ms": 77.87, "rule": null, "stage": "elo3_3"}
+{"ts": "2026-12-13T06:20:06Z", "terminal": "fernando-casa", "tool": "run_command", "decision": "allow", "latency_ms": 82.66, "rule": null, "stage": "elo3_3"}
+{"ts": "2026-12-13T06:20:13Z", "terminal": "fernando-casa", "tool": "run_command", "decision": "allow", "latency_ms": 17.37, "rule": null, "stage": "elo3_1"}
+{"ts": "2026-12-13T06:20:23Z", "terminal": "fernando-casa", "tool": "edit_file", "decision": "allow", "latency_ms": 7.79, "rule": null, "stage": "passthrough"}
+{"ts": "2026-12-13T06:20:35Z", "terminal": "fernando-casa", "tool": "edit_file", "decision": "allow", "latency_ms": 9.54, "rule": null, "stage": "passthrough"}
+{"ts": "2026-12-13T06:20:40Z", "terminal": "fernando-casa", "tool": "run_command", "decision": "allow", "latency_ms": 79.71, "rule": null, "stage": "elo3_3"}
+{"ts": "2026-12-13T06:20:51Z", "terminal": "fernando-casa", "tool": "run_command", "decision": "allow", "latency_ms": 78.58, "rule": null, "stage": "elo3_3"}
+{"ts": "2026-12-13T06:21:05Z", "terminal": "fernando-casa", "tool": "edit_file", "decision": "allow", "latency_ms": 8.61, "rule": null, "stage": "passthrough"}
+{"ts": "2026-12-13T06:21:09Z", "terminal": "fernando-casa", "tool": "run_command", "decision": "allow", "latency_ms": 80.9, "rule": null, "stage": "elo3_3"}
+{"ts": "2026-12-13T06:21:20Z", "terminal": "fernando-casa", "tool": "run_command", "decision": "allow", "latency_ms": 82.43, "rule": null, "stage": "elo3_3"}
+{"ts": "2026-12-13T06:21:27Z", "terminal": "fernando-casa", "tool": "edit_file", "decision": "allow", "latency_ms": 7.92, "rule": null, "stage": "passthrough"}
+{"ts": "2026-12-13T06:21:30Z", "terminal": "fernando-casa", "tool": "run_command", "decision": "allow", "latency_ms": 81.04, "rule": null, "stage": "elo3_3"}
+{"ts": "2026-12-13T06:21:35Z", "terminal": "fernando-casa", "tool": "run_command", "decision": "allow", "latency_ms": 17.19, "rule": null, "stage": "elo3_1"}
+{"ts": "2026-12-13T06:22:00Z", "terminal": "fernando-casa", "tool": "edit_file", "decision": "allow", "latency_ms": 9.15, "rule": null, "stage": "passthrough"}
+{"ts": "2026-12-13T06:22:08Z", "terminal": "fernando-casa", "tool": "edit_file", "decision": "allow", "latency_ms": 9.49, "rule": null, "stage": "passthrough"}
+{"ts": "2026-12-13T06:22:13Z", "terminal": "fernando-casa", "tool": "run_command", "decision": "allow", "latency_ms": 16.27, "rule": null, "stage": "elo3_1"}
+{"ts": "2026-12-13T06:22:14Z", "terminal": "fernando-casa", "tool": "run_command", "decision": "allow", "latency_ms": 79.08, "rule": null, "stage": "elo3_3"}
+{"ts": "2026-12-13T06:22:18Z", "terminal": "fernando-casa", "tool": "run_command", "decision": "allow", "latency_ms": 74.82, "rule": null, "stage": "elo3_3"}
+{"ts": "2026-12-13T06:22:31Z", "terminal": "fernando-casa", "tool": "run_command", "decision": "allow", "latency_ms": 79.11, "rule": null, "stage": "elo3_3"}
+{"ts": "2026-12-13T06:22:42Z", "terminal": "fernando-casa", "tool": "run_command", "decision": "allow", "latency_ms": 19.94, "rule": null, "stage": "elo3_1"}
+{"ts": "2026-12-13T06:32:18Z", "terminal": "fernando-casa", "tool": "run_command", "decision": "allow", "latency_ms": 16.4, "rule": null, "stage": "elo3_1"}
+{"ts": "2026-12-13T06:32:19Z", "terminal": "fernando-casa", "tool": "run_command", "decision": "allow", "latency_ms": 23.57, "rule": null, "stage": "elo3_1"}
+{"ts": "2026-12-13T06:32:38Z", "terminal": "fernando-casa", "tool": "run_command", "decision": "allow", "latency_ms": 81.21, "rule": null, "stage": "elo3_3"}
+{"ts": "2026-12-13T06:33:35Z", "terminal": "fernando-casa", "tool": "run_command", "decision": "allow", "latency_ms": 78.26, "rule": null, "stage": "elo3_3"}
+{"ts": "2026-12-13T06:33:52Z", "terminal": "fernando-casa", "tool": "run_command", "decision": "allow", "latency_ms": 82.45, "rule": null, "stage": "elo3_3"}
+{"ts": "2026-12-13T06:34:12Z", "terminal": "fernando-casa", "tool": "run_command", "decision": "allow", "latency_ms": 18.49, "rule": null, "stage": "elo3_1"}
+{"ts": "2026-12-13T06:35:00Z", "terminal": "fernando-casa", "tool": "run_command", "decision": "allow", "latency_ms": 88.71, "rule": null, "stage": "elo3_3"}
+{"ts": "2026-12-13T06:36:38Z", "terminal": "fernando-casa", "tool": "edit_file", "decision": "allow", "latency_ms": 7.88, "rule": null, "stage": "passthrough"}
+{"ts": "2026-12-13T06:36:38Z", "terminal": "fernando-casa", "tool": "edit_file", "decision": "allow", "latency_ms": 9.17, "rule": null, "stage": "passthrough"}
+{"ts": "2026-12-13T06:36:51Z", "terminal": "fernando-casa", "tool": "edit_file", "decision": "allow", "latency_ms": 8.79, "rule": null, "stage": "passthrough"}
+{"ts": "2026-12-13T06:36:51Z", "terminal": "fernando-casa", "tool": "edit_file", "decision": "allow", "latency_ms": 8.38, "rule": null, "stage": "passthrough"}
+{"ts": "2026-12-13T06:37:03Z", "terminal": "fernando-casa", "tool": "run_command", "decision": "allow", "latency_ms": 75.51, "rule": null, "stage": "elo3_3"}
+{"ts": "2026-12-13T06:37:13Z", "terminal": "fernando-casa", "tool": "run_command", "decision": "allow", "latency_ms": 78.49, "rule": null}
+{"ts": "2026-12-13T06:37:52Z", "terminal": "fernando-casa", "tool": "edit_file", "decision": "allow", "latency_ms": 7.52, "rule": null}
+{"ts": "2026-12-13T06:37:52Z", "terminal": "fernando-casa", "tool": "edit_file", "decision": "allow", "latency_ms": 7.67, "rule": null}
+{"ts": "2026-12-13T06:37:52Z", "terminal": "fernando-casa", "tool": "edit_file", "decision": "allow", "latency_ms": 7.65, "rule": null}
+{"ts": "2026-12-13T06:37:59Z", "terminal": "fernando-casa", "tool": "run_command", "decision": "allow", "latency_ms": 83.96, "rule": null}
+{"ts": "2026-12-13T06:38:08Z", "terminal": "fernando-casa", "tool": "run_command", "decision": "allow", "latency_ms": 73.03, "rule": null}
+{"ts": "2026-12-13T06:38:09Z", "terminal": "fernando-casa", "tool": "run_command", "decision": "allow", "latency_ms": 98.17, "rule": null}
+{"ts": "2026-12-13T06:38:18Z", "terminal": "fernando-casa", "tool": "run_command", "decision": "allow", "latency_ms": 16.52, "rule": null}
+{"ts": "2026-12-13T10:31:17Z", "terminal": "fernando-casa", "tool": "run_command", "decision": "allow", "latency_ms": 21.12, "rule": null}
+{"ts": "2026-12-13T10:39:37Z", "terminal": "fernando-casa", "tool": "run_command", "decision": "allow", "latency_ms": 21.07, "rule": null}
+{"ts": "2026-12-13T10:39:37Z", "terminal": "fernando-casa", "tool": "run_command", "decision": "allow", "latency_ms": 19.5, "rule": null}
+{"ts": "2026-12-13T10:39:47Z", "terminal": "fernando-casa", "tool": "run_command", "decision": "allow", "latency_ms": 22.27, "rule": null}
+{"ts": "2026-12-13T14:10:49Z", "terminal": "fernando-casa", "tool": "run_command", "decision": "allow", "latency_ms": 90.85, "rule": null}
+{"ts": "2026-12-13T14:13:51Z", "terminal": "fernando-casa", "tool": "run_command", "decision": "allow", "latency_ms": 16.65, "rule": null}
+{"ts": "2026-12-13T14:14:13Z", "terminal": "fernando-casa", "tool": "run_command", "decision": "allow", "latency_ms": 16.36, "rule": null}
+{"ts": "2026-12-13T14:14:13Z", "terminal": "fernando-casa", "tool": "run_command", "decision": "allow", "latency_ms": 74.48, "rule": null}
+{"ts": "2026-12-13T14:15:10Z", "terminal": "fernando-casa", "tool": "run_command", "decision": "allow", "latency_ms": 78.75, "rule": null}
+{"ts": "2026-12-13T14:15:24Z", "terminal": "fernando-casa", "tool": "call_mcp_tool", "decision": "allow", "latency_ms": 1.29, "rule": null}
+{"ts": "2026-12-13T14:15:44Z", "terminal": "fernando-casa", "tool": "run_command", "decision": "allow", "latency_ms": 84.31, "rule": null}
+{"ts": "2026-12-13T14:17:07Z", "terminal": "fernando-casa", "tool": "write_file", "decision": "allow", "latency_ms": 8.36, "rule": null}
+{"ts": "2026-12-13T14:17:22Z", "terminal": "fernando-casa", "tool": "run_command", "decision": "allow", "latency_ms": 93.56, "rule": null}
+{"ts": "2026-12-13T14:17:39Z", "terminal": "fernando-casa", "tool": "edit_file", "decision": "allow", "latency_ms": 8.26, "rule": null}
+{"ts": "2026-12-13T14:18:02Z", "terminal": "fernando-casa", "tool": "write_file", "decision": "allow", "latency_ms": 12.13, "rule": null}
+{"ts": "2026-12-13T14:18:14Z", "terminal": "fernando-casa", "tool": "run_command", "decision": "allow", "latency_ms": 72.14, "rule": null}
+{"ts": "2026-12-13T14:18:44Z", "terminal": "fernando-casa", "tool": "edit_file", "decision": "allow", "latency_ms": 9.21, "rule": null}
+{"ts": "2026-12-13T14:18:59Z", "terminal": "fernando-casa", "tool": "edit_file", "decision": "allow", "latency_ms": 8.97, "rule": null}
+{"ts": "2026-12-13T14:18:59Z", "terminal": "fernando-casa", "tool": "edit_file", "decision": "allow", "latency_ms": 9.19, "rule": null}
+{"ts": "2026-12-13T14:19:15Z", "terminal": "fernando-casa", "tool": "edit_file", "decision": "allow", "latency_ms": 7.94, "rule": null}
+{"ts": "2026-12-13T14:19:35Z", "terminal": "fernando-casa", "tool": "edit_file", "decision": "allow", "latency_ms": 8.69, "rule": null}
+{"ts": "2026-12-13T14:19:48Z", "terminal": "fernando-casa", "tool": "run_command", "decision": "allow", "latency_ms": 15.11, "rule": null}
+{"ts": "2026-12-13T14:20:02Z", "terminal": "fernando-casa", "tool": "edit_file", "decision": "allow", "latency_ms": 7.83, "rule": null}
+{"ts": "2026-12-13T14:20:13Z", "terminal": "fernando-casa", "tool": "run_command", "decision": "allow", "latency_ms": 83.79, "rule": null}
+{"ts": "2026-12-13T14:20:32Z", "terminal": "fernando-casa", "tool": "edit_file", "decision": "allow", "latency_ms": 8.0, "rule": null}
+{"ts": "2026-12-13T14:20:43Z", "terminal": "fernando-casa", "tool": "run_command", "decision": "allow", "latency_ms": 76.47, "rule": null}
+{"ts": "2026-12-13T14:21:16Z", "terminal": "fernando-casa", "tool": "edit_file", "decision": "allow", "latency_ms": 8.38, "rule": null}
+{"ts": "2026-12-13T14:21:27Z", "terminal": "fernando-casa", "tool": "run_command", "decision": "allow", "latency_ms": 74.91, "rule": null}
+{"ts": "2026-12-13T14:22:01Z", "terminal": "fernando-casa", "tool": "run_command", "decision": "allow", "latency_ms": 74.46, "rule": null}
+{"ts": "2026-12-13T14:22:41Z", "terminal": "fernando-casa", "tool": "run_command", "decision": "allow", "latency_ms": 80.33, "rule": null}
+{"ts": "2026-12-13T14:45:39Z", "terminal": "fernando-casa", "tool": "run_command", "decision": "allow", "latency_ms": 15.36, "rule": null}
+{"ts": "2026-12-13T14:45:44Z", "terminal": "fernando-casa", "tool": "run_command", "decision": "allow", "latency_ms": 15.61, "rule": null}
+{"ts": "2026-12-13T14:45:48Z", "terminal": "fernando-casa", "tool": "run_command", "decision": "allow", "latency_ms": 16.81, "rule": null}
+{"ts": "2026-12-13T14:45:58Z", "terminal": "fernando-casa", "tool": "run_command", "decision": "allow", "latency_ms": 84.39, "rule": null}
+{"ts": "2026-12-13T14:46:09Z", "terminal": "fernando-casa", "tool": "run_command", "decision": "allow", "latency_ms": 79.89, "rule": null}
+{"ts": "2026-12-13T14:46:10Z", "terminal": "fernando-casa", "tool": "run_command", "decision": "allow", "latency_ms": 78.9, "rule": null}
+{"ts": "2026-12-13T14:46:17Z", "terminal": "fernando-casa", "tool": "run_command", "decision": "allow", "latency_ms": 22.38, "rule": null}
+{"ts": "2026-12-13T14:46:39Z", "terminal": "fernando-casa", "tool": "run_command", "decision": "allow", "latency_ms": 82.19, "rule": null}
+{"ts": "2026-12-13T14:46:47Z", "terminal": "fernando-casa", "tool": "run_command", "decision": "allow", "latency_ms": 19.8, "rule": null}
+{"ts": "2026-12-13T14:53:25Z", "terminal": "fernando-casa", "tool": "run_command", "decision": "allow", "latency_ms": 23.32, "rule": null}
+{"ts": "2026-12-13T14:53:37Z", "terminal": "fernando-casa", "tool": "run_command", "decision": "allow", "latency_ms": 81.85, "rule": null}
+{"ts": "2026-12-13T14:54:24Z", "terminal": "fernando-casa", "tool": "run_command", "decision": "allow", "latency_ms": 142.77, "rule": null}
+{"ts": "2026-12-13T14:54:47Z", "terminal": "fernando-casa", "tool": "run_command", "decision": "allow", "latency_ms": 22.29, "rule": null}
+{"ts": "2026-12-13T14:55:23Z", "terminal": "fernando-casa", "tool": "run_command", "decision": "allow", "latency_ms": 138.98, "rule": null}
+{"ts": "2026-12-13T14:56:12Z", "terminal": "fernando-casa", "tool": "edit_file", "decision": "allow", "latency_ms": 8.2, "rule": null}
+{"ts": "2026-12-13T14:56:19Z", "terminal": "fernando-casa", "tool": "run_command", "decision": "allow", "latency_ms": 86.12, "rule": null}
+{"ts": "2026-12-13T14:56:23Z", "terminal": "fernando-casa", "tool": "edit_file", "decision": "allow", "latency_ms": 8.14, "rule": null}
+{"ts": "2026-12-13T14:56:29Z", "terminal": "fernando-casa", "tool": "run_command", "decision": "allow", "latency_ms": 80.25, "rule": null}
+{"ts": "2026-12-13T14:56:37Z", "terminal": "fernando-casa", "tool": "run_command", "decision": "allow", "latency_ms": 93.01, "rule": null}
+{"ts": "2026-12-13T14:56:54Z", "terminal": "fernando-casa", "tool": "run_command", "decision": "allow", "latency_ms": 78.05, "rule": null}
+{"ts": "2026-12-13T14:57:07Z", "terminal": "fernando-casa", "tool": "run_command", "decision": "allow", "latency_ms": 92.46, "rule": null}
+{"ts": "2026-12-13T14:57:22Z", "terminal": "fernando-casa", "tool": "run_command", "decision": "allow", "latency_ms": 79.83, "rule": null}
+{"ts": "2026-12-13T14:57:41Z", "terminal": "fernando-casa", "tool": "run_command", "decision": "allow", "latency_ms": 82.87, "rule": null}
+{"ts": "2026-12-13T14:58:04Z", "terminal": "fernando-casa", "tool": "run_command", "decision": "allow", "latency_ms": 167.94, "rule": null}
+{"ts": "2026-12-13T14:58:26Z", "terminal": "fernando-casa", "tool": "run_command", "decision": "allow", "latency_ms": 79.93, "rule": null}
+{"ts": "2026-12-13T14:58:38Z", "terminal": "fernando-casa", "tool": "run_command", "decision": "allow", "latency_ms": 101.91, "rule": null}
+{"ts": "2026-12-13T14:58:56Z", "terminal": "fernando-casa", "tool": "run_command", "decision": "allow", "latency_ms": 82.7, "rule": null}
+{"ts": "2026-12-13T14:59:45Z", "terminal": "fernando-casa", "tool": "run_command", "decision": "allow", "latency_ms": 22.71, "rule": null}
+{"ts": "2026-12-13T15:00:47Z", "terminal": "fernando-casa", "tool": "run_command", "decision": "allow", "latency_ms": 110.73, "rule": null}
+{"ts": "2026-12-13T15:00:59Z", "terminal": "fernando-casa", "tool": "edit_file", "decision": "allow", "latency_ms": 10.49, "rule": null}
+{"ts": "2026-12-13T15:01:08Z", "terminal": "fernando-casa", "tool": "run_command", "decision": "allow", "latency_ms": 123.01, "rule": null}
+{"ts": "2026-12-13T15:01:18Z", "terminal": "fernando-casa", "tool": "run_command", "decision": "allow", "latency_ms": 143.46, "rule": null}
+{"ts": "2026-12-13T15:01:30Z", "terminal": "fernando-casa", "tool": "edit_file", "decision": "allow", "latency_ms": 12.26, "rule": null}
+{"ts": "2026-12-13T15:01:37Z", "terminal": "fernando-casa", "tool": "run_command", "decision": "allow", "latency_ms": 112.45, "rule": null}
+{"ts": "2026-12-13T15:01:59Z", "terminal": "fernando-casa", "tool": "run_command", "decision": "allow", "latency_ms": 155.78, "rule": null, "stage": "elo3_3"}

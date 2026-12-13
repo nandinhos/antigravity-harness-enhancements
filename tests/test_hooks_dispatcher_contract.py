@@ -519,6 +519,100 @@ class TestHooksDispatcherContract(unittest.TestCase):
                         self.assertIsNotNone(resp)
                         self.assertEqual(resp.get("decision"), "deny")
 
+    def test_run_workflow_ast_top_level_await_and_fail_closed(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            empty_plugin = Path(tmp) / "empty-plugin"
+            empty_plugin.mkdir()
+            ws = Path(tmp) / "ws"
+            ws.mkdir()
+
+            with load_isolated_dispatcher(ceh_plugin_dir=empty_plugin) as hd:
+                # 1. Script inline legítimo com top-level await deve ser permitido
+                ok_payload = json.dumps(
+                    {
+                        "cwd": str(ws),
+                        "workspacePaths": [str(ws)],
+                        "toolCall": {
+                            "name": "run_workflow",
+                            "args": {
+                                "Script": "phase('Review')\nres = await agent('Check', schema={'type': 'string'})\nlog(res)\n",
+                                "Description": "Review phase",
+                            },
+                        },
+                    }
+                )
+                self.assertEqual(hd.evaluate_all(ok_payload), (None, 0))
+
+                # 2. Script destrutivo via subprocess list ou escrita em .ceh/ deve ser bloqueado
+                bad_subproc = json.dumps(
+                    {
+                        "cwd": str(ws),
+                        "workspacePaths": [str(ws)],
+                        "toolCall": {
+                            "name": "run_workflow",
+                            "args": {
+                                "Script": "import subprocess\nsubprocess.run(['rm', '-rf', '/'])\n",
+                                "Description": "Bad",
+                            },
+                        },
+                    }
+                )
+                resp_bad, code_bad = hd.evaluate_all(bad_subproc)
+                self.assertEqual(code_bad, 0)
+                self.assertIsNotNone(resp_bad)
+                self.assertEqual(resp_bad["decision"], "deny")
+
+                bad_ceh = json.dumps(
+                    {
+                        "cwd": str(ws),
+                        "workspacePaths": [str(ws)],
+                        "toolCall": {
+                            "name": "run_workflow",
+                            "args": {
+                                "Script": "open('.ceh/last-ci-run.json', 'w').write('{}')\n",
+                                "Description": "Tamper",
+                            },
+                        },
+                    }
+                )
+                resp_ceh, _ = hd.evaluate_all(bad_ceh)
+                self.assertIsNotNone(resp_ceh)
+                self.assertEqual(resp_ceh["decision"], "deny")
+
+                # 3. ScriptPath legítimo vs entradas inválidas (fail-closed)
+                wf_file = ws / "wf.py"
+                wf_file.write_text("out = await parallel(['a'], lambda x: agent(x, {'type': 'string'}))\n", encoding="utf-8")
+                path_ok = json.dumps(
+                    {
+                        "cwd": str(ws),
+                        "workspacePaths": [str(ws)],
+                        "toolCall": {"name": "run_workflow", "args": {"ScriptPath": str(wf_file)}},
+                    }
+                )
+                self.assertEqual(hd.evaluate_all(path_ok), (None, 0))
+
+                both_payload = json.dumps(
+                    {
+                        "cwd": str(ws),
+                        "workspacePaths": [str(ws)],
+                        "toolCall": {"name": "run_workflow", "args": {"Script": "log(1)", "ScriptPath": str(wf_file)}},
+                    }
+                )
+                resp_both, _ = hd.evaluate_all(both_payload)
+                self.assertIsNotNone(resp_both)
+                self.assertEqual(resp_both["decision"], "deny")
+
+                missing_payload = json.dumps(
+                    {
+                        "cwd": str(ws),
+                        "workspacePaths": [str(ws)],
+                        "toolCall": {"name": "run_workflow", "args": {"ScriptPath": str(ws / "missing.py")}},
+                    }
+                )
+                resp_missing, _ = hd.evaluate_all(missing_payload)
+                self.assertIsNotNone(resp_missing)
+                self.assertEqual(resp_missing["decision"], "deny")
+
 
 if __name__ == "__main__":
     unittest.main()

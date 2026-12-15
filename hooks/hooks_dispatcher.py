@@ -599,6 +599,16 @@ def inspect_python_code(code_str: str, allow_top_level_await: bool = False) -> T
                             sh_verdict, sh_reason = inspect_shell_code(cmd_literal)
                             if sh_verdict != "ALLOW":
                                 return sh_verdict, f"[CEH MCP PYTHON SECURITY] {sh_reason}"
+                            if argv_list:
+                                shell_kw = next((kw.value for kw in node.keywords if kw.arg == "shell"), None)
+                                shell_may_be_true = (shell_kw is not None and not (isinstance(shell_kw, ast.Constant) and shell_kw.value is False)) or len(node.args) >= 7
+                                if shell_may_be_true:
+                                    sh0_rm = _check_destructive_rm(argv_list[0])
+                                    if sh0_rm:
+                                        return "DENY", f"[CEH MCP PYTHON SECURITY] Chamada destrutiva em {func_name}(shell=True): {sh0_rm} ('{argv_list[0]}')"
+                                    sh0_v, sh0_r = inspect_shell_code(argv_list[0])
+                                    if sh0_v != "ALLOW":
+                                        return sh0_v, f"[CEH MCP PYTHON SECURITY] {sh0_r}"
                             if argv_list and len(argv_list) >= 3 and os.path.basename(argv_list[0]).lower() in ("sh", "bash", "zsh", "dash") and "-c" in argv_list[1:3]:
                                 c_idx = argv_list.index("-c")
                                 if c_idx + 1 < len(argv_list):

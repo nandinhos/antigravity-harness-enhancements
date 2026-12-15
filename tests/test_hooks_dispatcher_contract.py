@@ -797,6 +797,10 @@ class TestHooksDispatcherContract(unittest.TestCase):
                     'const cp = require("child_process"); const cmd = ["rm", "-rf", "/"].join(" "); cp.exec(cmd);'
                 )
                 self.assertIn(dec_cp_exec, ("DENY", "UNINSPECTABLE"), reason_cp_exec)
+                dec_shell_list, reason_shell_list = hd.inspect_python_code(
+                    'import subprocess\nsubprocess.run(["find / -type f"], shell=True)'
+                )
+                self.assertEqual(dec_shell_list, "DENY", reason_shell_list)
 
                 empty_ws_conf = hd.validate_path_confinement([hooks_target], None, [])
                 self.assertIsNotNone(empty_ws_conf)

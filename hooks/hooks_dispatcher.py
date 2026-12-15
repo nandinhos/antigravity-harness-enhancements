@@ -925,7 +925,8 @@ def inspect_javascript_code(code_str: str) -> Tuple[str, Optional[str]]:
 
     # 4. Escrita/cópia/renomeação direta em diretórios protegidos (.ceh/, .git/, sistema) em JS
     for m in _JS_FS_WRITE_RE.finditer(code_str):
-        is_open_op = "openSync" in m.group(0)
+        op_callee = code_str[m.start():m.start(1)].split("(", 1)[0].strip()
+        is_open_op = op_callee == "openSync"
         arg_expr = m.group(1).strip()
         tail = code_str[m.end():].lstrip()
         if tail.startswith("+"):
@@ -950,14 +951,15 @@ def inspect_javascript_code(code_str: str) -> Tuple[str, Optional[str]]:
                 if _check_js_path_target(path_literal, "Tentativa de abertura") is not None:
                     return "UNINSPECTABLE", f"openSync em caminho protegido com flags dinâmicas ('{flag_expr}')."
                 continue
-        is_copy_op = "copyFile" in m.group(0)
+        is_copy_op = op_callee in ("copyFile", "copyFileSync")
+        is_rename_op = op_callee in ("rename", "renameSync")
         if not is_copy_op:
             hit = _check_js_path_target(path_literal, "Tentativa de escrita")
             if hit:
                 return hit
-        if is_copy_op or "rename" in m.group(0):
+        if is_copy_op or is_rename_op:
             if not tail.startswith(","):
-                return "UNINSPECTABLE", "Chamada rename/copyFile JavaScript sem argumento de destino explícito."
+                return "UNINSPECTABLE", f"Chamada {op_callee} JavaScript sem argumento de destino explícito."
             dst_match = re.match(r",\s*" + _JS_STR_OR_ARG_PAT, tail)
             if dst_match:
                 dst_lit, dst_err = _extract_js_static_literal(dst_match.group(1).strip())

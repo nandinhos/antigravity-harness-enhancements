@@ -817,6 +817,12 @@ class TestHooksDispatcherContract(unittest.TestCase):
                     'from pathlib import Path\np = Path(".git/config")\np.open("w")'
                 )
                 self.assertIn(dec_path_var_w, ("DENY", "UNINSPECTABLE"))
+                for sneaky_js in (
+                    'fs.writeFileSync(".git/copyFile", "x")',
+                    'fs.writeFileSync(".git/openSync", "r")',
+                ):
+                    with self.subTest(sneaky_js=sneaky_js):
+                        self.assertEqual(hd.inspect_javascript_code(sneaky_js)[0], "DENY")
 
                 empty_ws_conf = hd.validate_path_confinement([hooks_target], None, [])
                 self.assertIsNotNone(empty_ws_conf)

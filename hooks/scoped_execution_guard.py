@@ -148,10 +148,13 @@ def _split_shell_segments(command: str) -> list[str]:
     return segs
 
 
-_WRAPPER_VAL_FLAGS = frozenset({
-    "-a", "-u", "-g", "-C", "-h", "-p", "-r", "-t", "-U", "-n", "-s", "-k",
-    "--user", "--group", "--chdir", "--unset", "--signal", "--kill-after", "--adjustment",
-})
+_WRAPPER_VAL_FLAGS_BY_CMD = {
+    "sudo": frozenset({"-u", "-g", "-C", "-h", "-p", "-r", "-t", "-U", "--user", "--group", "--chdir"}),
+    "env": frozenset({"-u", "-C", "--unset", "--chdir"}),
+    "exec": frozenset({"-a"}),
+    "timeout": frozenset({"-s", "-k", "--signal", "--kill-after"}),
+    "nice": frozenset({"-n", "--adjustment"}),
+}
 
 
 def _segment_has_unbounded_scan(seg: str, depth: int = 0) -> bool:
@@ -179,6 +182,7 @@ def _segment_has_unbounded_scan(seg: str, depth: int = 0) -> bool:
             idx += 1
             continue
         if base_tok in ("sudo", "env", "exec", "nohup", "time", "timeout", "nice", "command"):
+            val_flags = _WRAPPER_VAL_FLAGS_BY_CMD.get(base_tok, frozenset())
             idx += 1
             while idx < len(tokens) and tokens[idx].startswith("-"):
                 if base_tok == "env" and tokens[idx] == "-S" and idx + 1 < len(tokens):
@@ -186,7 +190,7 @@ def _segment_has_unbounded_scan(seg: str, depth: int = 0) -> bool:
                         return True
                     idx += 2
                     continue
-                if tokens[idx] in _WRAPPER_VAL_FLAGS and idx + 1 < len(tokens):
+                if tokens[idx] in val_flags and idx + 1 < len(tokens):
                     idx += 2
                     continue
                 idx += 1

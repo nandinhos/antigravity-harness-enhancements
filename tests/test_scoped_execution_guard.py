@@ -44,6 +44,7 @@ class TestScopedExecutionGuard(unittest.TestCase):
             "tee >(find / -type f)",
             "timeout 60 find / -type f",
             "timeout -s KILL 5s find / -type f",
+            "command -p find / -type f",
             "( ( ( ( find / -type f ) ) ) )",
             "grep -r -efoo /",
             "grep -rn foo /",

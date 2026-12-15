@@ -639,16 +639,24 @@ def inspect_python_code(code_str: str, allow_top_level_await: bool = False) -> T
             # B2. Metodos destrutivos / escrita via pathlib.Path
             if isinstance(node.func, ast.Attribute) and node.func.attr in _PATH_WRITE_METHODS:
                 recv = node.func.value
+                path_open_mode = (
+                    node.args[0] if node.args else next((kw.value for kw in node.keywords if kw.arg == "mode"), None)
+                )
+                is_path_open_write = node.func.attr != "open" or (
+                    path_open_mode is not None
+                    and not (
+                        isinstance(path_open_mode, ast.Constant)
+                        and isinstance(path_open_mode.value, str)
+                        and not any(m in path_open_mode.value for m in ("w", "a", "x", "+"))
+                    )
+                )
                 is_direct_path_ctor = isinstance(recv, ast.Call) and any(
                     q in ("Path", "pathlib.Path") for q in _get_func_qualnames(recv.func, mod_aliases, func_aliases)
                 )
                 if is_direct_path_ctor:
                     p_arg = recv.args[0] if recv.args else next((kw.value for kw in recv.keywords if kw.arg == "args"), None)
                     if isinstance(p_arg, ast.Constant) and isinstance(p_arg.value, str):
-                        if node.func.attr != "open" or any(
-                            isinstance(a, ast.Constant) and isinstance(a.value, str) and any(m in a.value for m in ("w", "a", "x", "+"))
-                            for a in (node.args[:1] + [kw.value for kw in node.keywords if kw.arg == "mode"])
-                        ):
+                        if is_path_open_write:
                             crit = _check_critical_python_path(p_arg.value, f"Path.{node.func.attr}")
                             if crit:
                                 return crit
@@ -662,9 +670,12 @@ def inspect_python_code(code_str: str, allow_top_level_await: bool = False) -> T
                                 return crit_t
                         else:
                             return "UNINSPECTABLE", f"Path.{node.func.attr} com destino dinâmico."
-                elif _is_pathlib_expr(recv) or (
-                    node.func.attr in _EXCLUSIVE_PATH_DEL_METHODS
-                    and not (isinstance(recv, ast.Name) and recv.id in mod_aliases)
+                elif is_path_open_write and (
+                    _is_pathlib_expr(recv)
+                    or (
+                        node.func.attr in _EXCLUSIVE_PATH_DEL_METHODS
+                        and not (isinstance(recv, ast.Name) and recv.id in mod_aliases)
+                    )
                 ):
                     return "UNINSPECTABLE", f"Operação de filesystem dinâmica via '<expr>.{node.func.attr}'."
 

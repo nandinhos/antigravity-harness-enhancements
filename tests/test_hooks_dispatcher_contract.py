@@ -809,6 +809,14 @@ class TestHooksDispatcherContract(unittest.TestCase):
                     'const fs = require("fs"); fs.copyFileSync("/tmp/ok.txt", "/etc/passwd")'
                 )
                 self.assertEqual(dec_copy_dst, "DENY")
+                dec_path_var_ro, reason_path_var_ro = hd.inspect_python_code(
+                    'from pathlib import Path\np = Path("/etc/os-release")\nprint(p.open("r").read())'
+                )
+                self.assertEqual(dec_path_var_ro, "ALLOW", reason_path_var_ro)
+                dec_path_var_w, _ = hd.inspect_python_code(
+                    'from pathlib import Path\np = Path(".git/config")\np.open("w")'
+                )
+                self.assertIn(dec_path_var_w, ("DENY", "UNINSPECTABLE"))
 
                 empty_ws_conf = hd.validate_path_confinement([hooks_target], None, [])
                 self.assertIsNotNone(empty_ws_conf)

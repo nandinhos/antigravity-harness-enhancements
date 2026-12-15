@@ -746,6 +746,20 @@ class TestHooksDispatcherContract(unittest.TestCase):
                         dec_py, reason_py = hd.inspect_python_code(py_bypass)
                         self.assertIn(dec_py, ("DENY", "UNINSPECTABLE"), f"{py_bypass}: {reason_py}")
 
+                # 2c-ter. Codex PR #6 findings (import os.path + pathlib false positives vs true PosixPath)
+                dec_osp, reason_osp = hd.inspect_python_code("import os.path\nos.system('rm -rf /')")
+                self.assertEqual(dec_osp, "DENY", reason_osp)
+                dec_str_rep, reason_str_rep = hd.inspect_python_code('text = "hi"\nout = text.replace("h", "j")')
+                self.assertEqual(dec_str_rep, "ALLOW", reason_str_rep)
+                dec_zip_open, reason_zip_open = hd.inspect_python_code(
+                    'import zipfile\nwith zipfile.ZipFile("a.zip") as z:\n    z.open("file.txt")'
+                )
+                self.assertEqual(dec_zip_open, "ALLOW", reason_zip_open)
+                dec_path_var, reason_path_var = hd.inspect_python_code(
+                    "from pathlib import Path\np = Path('.git')\np.replace('/tmp/x')"
+                )
+                self.assertIn(dec_path_var, ("DENY", "UNINSPECTABLE"), reason_path_var)
+
                 empty_ws_conf = hd.validate_path_confinement([hooks_target], None, [])
                 self.assertIsNotNone(empty_ws_conf)
 

@@ -490,19 +490,44 @@ def inspect_python_code(code_str: str, allow_top_level_await: bool = False) -> T
 
     mod_aliases: Dict[str, str] = {}
     func_aliases: Dict[str, str] = {}
+    path_vars: set[str] = set()
     for node in ast.walk(tree):
         if isinstance(node, ast.Import):
             for alias in node.names:
-                mod_aliases[alias.asname or alias.name.split(".")[0]] = alias.name
+                if alias.asname:
+                    mod_aliases[alias.asname] = alias.name
+                else:
+                    top_mod = alias.name.split(".")[0]
+                    mod_aliases[top_mod] = top_mod
         elif isinstance(node, ast.ImportFrom) and node.module:
             for alias in node.names:
                 func_aliases[alias.asname or alias.name] = f"{node.module}.{alias.name}"
-    # Resolve atribuições simples (ex: fn = shutil.rmtree)
-    for node in ast.walk(tree):
-        if isinstance(node, ast.Assign) and len(node.targets) == 1 and isinstance(node.targets[0], ast.Name):
-            qname = _get_func_qualname(node.value, mod_aliases, func_aliases)
-            if qname:
-                func_aliases[node.targets[0].id] = qname
+
+    def _is_pathlib_expr(expr: ast.AST) -> bool:
+        if isinstance(expr, ast.Call):
+            q = _get_func_qualname(expr.func, mod_aliases, func_aliases)
+            if q in ("Path", "pathlib.Path", "PurePath", "pathlib.PurePath", "PosixPath", "pathlib.PosixPath"):
+                return True
+            if isinstance(expr.func, ast.Attribute):
+                return _is_pathlib_expr(expr.func.value)
+            return False
+        if isinstance(expr, ast.Name):
+            return expr.id in path_vars
+        if isinstance(expr, ast.BinOp) and isinstance(expr.op, ast.Div):
+            return _is_pathlib_expr(expr.left) or _is_pathlib_expr(expr.right)
+        if isinstance(expr, ast.Attribute):
+            return _is_pathlib_expr(expr.value)
+        return False
+
+    # Resolve atribuições simples (ex: fn = shutil.rmtree, p = Path('.git'))
+    for _ in range(2):
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Assign) and len(node.targets) == 1 and isinstance(node.targets[0], ast.Name):
+                qname = _get_func_qualname(node.value, mod_aliases, func_aliases)
+                if qname:
+                    func_aliases[node.targets[0].id] = qname
+                if _is_pathlib_expr(node.value):
+                    path_vars.add(node.targets[0].id)
 
     _PROC_FUNCS = {
         "os.system", "os.popen", "os.kill",
@@ -515,7 +540,8 @@ def inspect_python_code(code_str: str, allow_top_level_await: bool = False) -> T
         "asyncio.create_subprocess_shell", "asyncio.create_subprocess_exec",
     }
     _DEL_FUNCS = {"shutil.rmtree", "os.remove", "os.unlink", "os.rmdir", "os.removedirs", "shutil.move", "os.rename", "os.replace"}
-    _PATH_WRITE_METHODS = {"unlink", "rmdir", "write_text", "write_bytes", "rename", "replace", "open"}
+    _EXCLUSIVE_PATH_DEL_METHODS = {"unlink", "rmdir", "write_text", "write_bytes"}
+    _PATH_WRITE_METHODS = _EXCLUSIVE_PATH_DEL_METHODS | {"rename", "replace", "open"}
 
     for node in ast.walk(tree):
         if isinstance(node, ast.Call):
@@ -573,7 +599,8 @@ def inspect_python_code(code_str: str, allow_top_level_await: bool = False) -> T
             # B2. Metodos destrutivos / escrita via pathlib.Path
             if isinstance(node.func, ast.Attribute) and node.func.attr in _PATH_WRITE_METHODS:
                 recv = node.func.value
-                if isinstance(recv, ast.Call) and _get_func_qualname(recv.func, mod_aliases, func_aliases) in ("Path", "pathlib.Path"):
+                is_direct_path_ctor = isinstance(recv, ast.Call) and _get_func_qualname(recv.func, mod_aliases, func_aliases) in ("Path", "pathlib.Path")
+                if is_direct_path_ctor:
                     p_arg = recv.args[0] if recv.args else next((kw.value for kw in recv.keywords if kw.arg == "args"), None)
                     if isinstance(p_arg, ast.Constant) and isinstance(p_arg.value, str):
                         if node.func.attr != "open" or any(
@@ -593,7 +620,10 @@ def inspect_python_code(code_str: str, allow_top_level_await: bool = False) -> T
                                 return crit_t
                         else:
                             return "UNINSPECTABLE", f"Path.{node.func.attr} com destino dinâmico."
-                elif not (isinstance(recv, ast.Name) and recv.id in mod_aliases):
+                elif _is_pathlib_expr(recv) or (
+                    node.func.attr in _EXCLUSIVE_PATH_DEL_METHODS
+                    and not (isinstance(recv, ast.Name) and recv.id in mod_aliases)
+                ):
                     return "UNINSPECTABLE", f"Operação de filesystem dinâmica via '<expr>.{node.func.attr}'."
 
             # B3. Metaprogramação opaca e evasiva

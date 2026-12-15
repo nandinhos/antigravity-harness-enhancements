@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import os
 import shutil
 import stat
 import subprocess
@@ -120,12 +121,31 @@ class SyncTelemetryScriptTests(unittest.TestCase):
             ["bash", str(clone_dir / "scripts" / "sync_telemetry.sh")],
             capture_output=True,
             text=True,
+            env={**os.environ, "CEH_TELEMETRY_DIR": str(clone_dir / "telemetry" / "runs")},
         )
 
         self.assertEqual(proc.returncode, 0, msg=f"stdout:\n{proc.stdout}\nstderr:\n{proc.stderr}")
         remote_files = _git(remote_dir, "ls-tree", "-r", "--name-only", f"refs/heads/{TELEMETRY_BRANCH}").stdout
         self.assertIn("telemetry/runs/remote.jsonl", remote_files)
         self.assertIn("telemetry/runs/local.jsonl", remote_files)
+
+    def test_collects_logs_from_external_ceh_telemetry_dir(self) -> None:
+        remote_dir, _, clone_dir = self._setup_repos()
+        ext_dir = clone_dir.parent / "external-telemetry"
+        ext_dir.mkdir(parents=True, exist_ok=True)
+        (ext_dir / "2026-12-15-estacao.jsonl").write_text('{"terminal":"ext"}\n', encoding="utf-8")
+
+        _git(clone_dir, "checkout", TELEMETRY_BRANCH)
+        proc = subprocess.run(
+            ["bash", str(clone_dir / "scripts" / "sync_telemetry.sh")],
+            capture_output=True,
+            text=True,
+            env={**os.environ, "CEH_TELEMETRY_DIR": str(ext_dir)},
+        )
+
+        self.assertEqual(proc.returncode, 0, msg=f"stdout:\n{proc.stdout}\nstderr:\n{proc.stderr}")
+        remote_files = _git(remote_dir, "ls-tree", "-r", "--name-only", f"refs/heads/{TELEMETRY_BRANCH}").stdout
+        self.assertIn("telemetry/runs/2026-12-15-estacao.jsonl", remote_files)
 
 
 if __name__ == "__main__":

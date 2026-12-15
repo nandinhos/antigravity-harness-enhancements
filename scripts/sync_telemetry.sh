@@ -14,13 +14,23 @@ fi
 
 echo "==> Sincronizando telemetria em: $REPO_DIR (branch: $TARGET_BRANCH)"
 
+# Coleta logs locais fora do repositório (CEH_TELEMETRY_DIR ou ~/.gemini/config/telemetry/runs)
+TELEMETRY_SOURCE_DIR="${CEH_TELEMETRY_DIR:-$HOME/.gemini/config/telemetry/runs}"
+if [ -d "$TELEMETRY_SOURCE_DIR" ] && [ "$TELEMETRY_SOURCE_DIR" != "$REPO_DIR/telemetry/runs" ]; then
+    mkdir -p "$REPO_DIR/telemetry/runs"
+    for src_file in "$TELEMETRY_SOURCE_DIR"/*.jsonl; do
+        [ -e "$src_file" ] || continue
+        cp -p "$src_file" "$REPO_DIR/telemetry/runs/$(basename "$src_file")"
+    done
+fi
+
 # Adiciona apenas a pasta telemetry/runs/
 git -C "$REPO_DIR" add telemetry/runs/
 
 # Commita se houver alterações
 if ! git -C "$REPO_DIR" diff --cached --quiet; then
     TERMINAL_NAME="$(cat ~/.gemini/config/terminal.id 2>/dev/null || echo "terminal-local")"
-    DATE_STR="$(date +%F)"
+    DATE_STR="$(date -u +%F)"
     git -C "$REPO_DIR" commit -m "chore (telemetry): sincronizar logs operacionais de $DATE_STR ($TERMINAL_NAME)
 
 - Atualização periódica de logs em telemetry/runs/

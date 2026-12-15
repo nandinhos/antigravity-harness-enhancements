@@ -16,7 +16,11 @@ import shlex
 
 _UNBOUNDED_TARGETS = ("/", "~", "$HOME", "${HOME}", "/etc", "/var", "/usr", "/opt")
 _FIND_NAME_FLAGS = frozenset({"-name", "-iname", "-path", "-ipath", "-wholename", "-regex", "-iregex"})
-_GREP_VAL_FLAGS = frozenset({"-e", "--regexp", "-f", "--file", "-m", "--max-count", "-A", "-B", "-C", "--include", "--exclude", "--exclude-dir", "--label"})
+_GREP_VAL_FLAGS = frozenset({
+    "-e", "--regexp", "-f", "--file", "-m", "--max-count",
+    "-A", "-B", "-C", "--after-context", "--before-context", "--context",
+    "--include", "--exclude", "--exclude-dir", "--label",
+})
 
 
 def _is_unbounded_target(raw: str) -> bool:
@@ -185,6 +189,12 @@ def _segment_has_unbounded_scan(seg: str, depth: int = 0) -> bool:
                 idx += 1
             continue
         if not tok.startswith("-") and "=" in tok:
+            idx += 1
+            continue
+        if re.fullmatch(r"(?:\d*>>?|\d*<<?|&>>?)", tok):
+            idx += 2 if idx + 1 < len(tokens) else 1
+            continue
+        if re.fullmatch(r"(?:\d*>>?|\d*<<?|&>>?)\S+", tok):
             idx += 1
             continue
         break

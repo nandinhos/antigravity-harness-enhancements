@@ -37,6 +37,9 @@ class TestScopedExecutionGuard(unittest.TestCase):
             "for x in 1; do find / -type f; done",
             "exec find / -type f",
             "exec -a myfind find / -type f",
+            "2>/dev/null find / -type f",
+            ">/tmp/results find / -type f",
+            "2> /dev/null find / -type f",
             "grep -r -efoo /",
             "grep -rn foo /",
             "grep --recursive foo /",
@@ -54,6 +57,7 @@ class TestScopedExecutionGuard(unittest.TestCase):
             "find src/ -name '*.py'",
             "grep -rn foo src/",
             'grep -rn "/" src/',
+            "grep -r --after-context 1 / src",
             "grep -R pattern ./tests",
             "echo 'find /' && ls src/",
         )

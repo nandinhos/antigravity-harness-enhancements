@@ -662,19 +662,31 @@ def inspect_python_code(code_str: str, allow_top_level_await: bool = False) -> T
             if isinstance(node.func, ast.Name) and node.func.id in ("eval", "exec", "compile", "__import__", "getattr"):
                 return "UNINSPECTABLE", f"Metaprogramação opaca ('{node.func.id}') não permitida em Python sem sandbox."
 
-            # C. Tentativa de escrita direta via open() / io.open() em arquivos protegidos
+            # C. Tentativa de escrita direta via open() / io.open() / os.open() em arquivos protegidos
             for func_name in cand_names:
                 if func_name in ("open", "io.open", "os.open", "builtins.open"):
                     file_arg = node.args[0] if node.args else next((kw.value for kw in node.keywords if kw.arg in ("file", "path")), None)
-                    mode_arg = node.args[1] if len(node.args) >= 2 else next((kw.value for kw in node.keywords if kw.arg == "mode"), None)
-                    mode_val = "r"
-                    mode_dynamic = False
-                    if mode_arg is not None:
-                        if isinstance(mode_arg, ast.Constant) and isinstance(mode_arg.value, str):
-                            mode_val = mode_arg.value.strip()
-                        else:
-                            mode_dynamic = True
-                    is_write_mode = mode_dynamic or any(m in mode_val for m in ("w", "a", "x", "+")) or func_name == "os.open"
+                    if func_name == "os.open":
+                        flags_arg = node.args[1] if len(node.args) >= 2 else next((kw.value for kw in node.keywords if kw.arg == "flags"), None)
+                        is_ro_flag = False
+                        if flags_arg is not None:
+                            if isinstance(flags_arg, ast.Constant) and isinstance(flags_arg.value, int) and flags_arg.value == 0:
+                                is_ro_flag = True
+                            else:
+                                ro_qnames = _get_func_qualnames(flags_arg, mod_aliases, func_aliases)
+                                if any(q in ("os.O_RDONLY", "O_RDONLY") for q in ro_qnames):
+                                    is_ro_flag = True
+                        is_write_mode = not is_ro_flag
+                    else:
+                        mode_arg = node.args[1] if len(node.args) >= 2 else next((kw.value for kw in node.keywords if kw.arg == "mode"), None)
+                        mode_val = "r"
+                        mode_dynamic = False
+                        if mode_arg is not None:
+                            if isinstance(mode_arg, ast.Constant) and isinstance(mode_arg.value, str):
+                                mode_val = mode_arg.value.strip()
+                            else:
+                                mode_dynamic = True
+                        is_write_mode = mode_dynamic or any(m in mode_val for m in ("w", "a", "x", "+"))
                     if is_write_mode:
                         if file_arg is not None and isinstance(file_arg, ast.Constant) and isinstance(file_arg.value, str):
                             crit_o = _check_critical_python_path(file_arg.value, func_name)

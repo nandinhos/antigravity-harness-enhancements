@@ -781,6 +781,17 @@ class TestHooksDispatcherContract(unittest.TestCase):
                 )
                 self.assertIn(dec_open_dyn, ("DENY", "UNINSPECTABLE"), reason_open_dyn)
 
+                dec_os_open_ro, reason_os_open_ro = hd.inspect_python_code(
+                    'import os\nos.open("/etc/os-release", os.O_RDONLY)'
+                )
+                self.assertEqual(dec_os_open_ro, "ALLOW", reason_os_open_ro)
+                dec_os_open_w, reason_os_open_w = hd.inspect_python_code(
+                    'import os\nos.open("/etc/passwd", os.O_WRONLY)'
+                )
+                self.assertEqual(dec_os_open_w, "DENY", reason_os_open_w)
+                dec_subshell_scan = hd.inspect_shell_code("echo $(find / -type f)")
+                self.assertEqual(dec_subshell_scan[0], "DENY")
+
                 empty_ws_conf = hd.validate_path_confinement([hooks_target], None, [])
                 self.assertIsNotNone(empty_ws_conf)
 

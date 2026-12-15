@@ -29,7 +29,118 @@ def _is_unbounded_target(raw: str) -> bool:
     return False
 
 
-def _segment_has_unbounded_scan(seg: str) -> bool:
+def _extract_unquoted_subshells(command: str) -> list[str]:
+    """Extrai corpos de $(...) e backticks fora de aspas simples."""
+    subs: list[str] = []
+    in_single = False
+    in_double = False
+    escaped = False
+    i, n = 0, len(command)
+    while i < n:
+        ch = command[i]
+        if escaped:
+            escaped = False
+            i += 1
+            continue
+        if ch == "\\" and not in_single:
+            escaped = True
+            i += 1
+            continue
+        if ch == "'" and not in_double:
+            in_single = not in_single
+            i += 1
+            continue
+        if ch == '"' and not in_single:
+            in_double = not in_double
+            i += 1
+            continue
+        if not in_single:
+            if ch == "$" and i + 1 < n and command[i + 1] == "(":
+                depth = 1
+                j = i + 2
+                while j < n and depth > 0:
+                    if command[j] == "\\":
+                        j += 2
+                        continue
+                    if command[j] == "(":
+                        depth += 1
+                    elif command[j] == ")":
+                        depth -= 1
+                    j += 1
+                if depth == 0:
+                    subs.append(command[i + 2:j - 1])
+                    i = j
+                    continue
+            if ch == "`":
+                j = i + 1
+                while j < n and command[j] != "`":
+                    if command[j] == "\\":
+                        j += 2
+                        continue
+                    j += 1
+                if j < n:
+                    subs.append(command[i + 1:j])
+                    i = j + 1
+                    continue
+        i += 1
+    return subs
+
+
+def _split_shell_segments(command: str) -> list[str]:
+    """Divide segmentos por &&, ||, ;, | e quebra de linha fora de aspas/subshells."""
+    segs: list[str] = []
+    buf: list[str] = []
+    in_single = False
+    in_double = False
+    escaped = False
+    paren_depth = 0
+    i, n = 0, len(command)
+    while i < n:
+        ch = command[i]
+        if escaped:
+            buf.append(ch)
+            escaped = False
+            i += 1
+            continue
+        if ch == "\\" and not in_single:
+            buf.append(ch)
+            escaped = True
+            i += 1
+            continue
+        if ch == "'" and not in_double:
+            in_single = not in_single
+            buf.append(ch)
+            i += 1
+            continue
+        if ch == '"' and not in_single:
+            in_double = not in_double
+            buf.append(ch)
+            i += 1
+            continue
+        if not in_single and not in_double:
+            if ch == "(":
+                paren_depth += 1
+            elif ch == ")" and paren_depth > 0:
+                paren_depth -= 1
+            elif paren_depth == 0:
+                if command.startswith("&&", i) or command.startswith("||", i):
+                    segs.append("".join(buf))
+                    buf = []
+                    i += 2
+                    continue
+                if ch in (";", "|", "\n", "\r"):
+                    segs.append("".join(buf))
+                    buf = []
+                    i += 1
+                    continue
+        buf.append(ch)
+        i += 1
+    if buf:
+        segs.append("".join(buf))
+    return segs
+
+
+def _segment_has_unbounded_scan(seg: str, depth: int = 0) -> bool:
     try:
         tokens = shlex.split(seg)
     except ValueError:
@@ -40,8 +151,19 @@ def _segment_has_unbounded_scan(seg: str) -> bool:
     idx = 0
     while idx < len(tokens):
         tok = tokens[idx]
-        if os.path.basename(tok) in ("sudo", "env", "nohup", "time", "command"):
+        base_tok = os.path.basename(tok)
+        if base_tok in ("sudo", "nohup", "time", "command"):
             idx += 1
+            continue
+        if base_tok == "env":
+            idx += 1
+            while idx < len(tokens) and tokens[idx].startswith("-"):
+                if tokens[idx] == "-S" and idx + 1 < len(tokens):
+                    if check_unbounded_scan(tokens[idx + 1], depth + 1):
+                        return True
+                    idx += 2
+                    break
+                idx += 1
             continue
         if not tok.startswith("-") and "=" in tok:
             idx += 1
@@ -52,6 +174,15 @@ def _segment_has_unbounded_scan(seg: str) -> bool:
 
     exe = os.path.basename(tokens[idx]).lower()
     args = tokens[idx + 1:]
+
+    if exe in ("sh", "bash", "zsh", "dash", "ksh", "ash"):
+        for k, a in enumerate(args):
+            if (a == "-c" or (a.startswith("-") and not a.startswith("--") and "c" in a[1:])) and k + 1 < len(args):
+                if check_unbounded_scan(args[k + 1], depth + 1):
+                    return True
+    elif exe == "eval" and args:
+        if check_unbounded_scan(" ".join(args), depth + 1):
+            return True
 
     if exe == "find":
         has_maxdepth = False
@@ -125,12 +256,17 @@ def _segment_has_unbounded_scan(seg: str) -> bool:
     return False
 
 
-def check_unbounded_scan(command: str) -> bool:
+def check_unbounded_scan(command: str, depth: int = 0) -> bool:
+    if depth > 3:
+        return False
     cmd_clean = command.strip()
     if not cmd_clean:
         return False
-    for seg in re.split(r"(?:&&|\|\||;|\||\r?\n)", cmd_clean):
-        if _segment_has_unbounded_scan(seg.strip()):
+    for sub_cmd in _extract_unquoted_subshells(cmd_clean):
+        if check_unbounded_scan(sub_cmd, depth + 1):
+            return True
+    for seg in _split_shell_segments(cmd_clean):
+        if _segment_has_unbounded_scan(seg.strip(), depth=depth):
             return True
     return False
 

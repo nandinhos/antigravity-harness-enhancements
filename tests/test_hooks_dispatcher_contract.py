@@ -791,6 +791,8 @@ class TestHooksDispatcherContract(unittest.TestCase):
                 self.assertEqual(dec_os_open_w, "DENY", reason_os_open_w)
                 dec_subshell_scan = hd.inspect_shell_code("echo $(find / -type f)")
                 self.assertEqual(dec_subshell_scan[0], "DENY")
+                dec_chmod_rec = hd.inspect_shell_code("chmod -R 777 /")
+                self.assertEqual(dec_chmod_rec[0], "DENY")
 
                 empty_ws_conf = hd.validate_path_confinement([hooks_target], None, [])
                 self.assertIsNotNone(empty_ws_conf)

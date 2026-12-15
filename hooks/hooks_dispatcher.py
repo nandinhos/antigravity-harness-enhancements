@@ -171,7 +171,7 @@ HARD_BLOCK_PATTERNS = [
     (r"\brm\s+(?:-[rRfFvViI]*[rRfF][a-zA-Z]*\s+)+(?:[^\s]*/)?\.git\b", "Tentativa de exclusão do diretório de versionamento Git (.git)."),
     (r"\bmkfs\b", "Comando de formatação de sistema de arquivos (mkfs) não permitido."),
     (r"\bdd\s+if=", "Comando de baixo nível 'dd' não permitido."),
-    (r"\bchmod\s+(?:-[rRfF]*|--recursive\s+)?(?:0?777|a\+rwx)\s+/(?:" + _PATH_BOUNDARY + r")", "Permissões abertas e inseguras (chmod 777 /) não permitidas."),
+    (r"\bchmod\s+(?:(?:-[rRfFvVc]+|--recursive)\s+)*(?:0?777|a\+rwx)\s+/(?:" + _PATH_BOUNDARY + r")", "Permissões abertas e inseguras (chmod 777 /) não permitidas."),
     (r":\(\)\s*\{\s*:\|:&\s*\};:", "Fork bomb detectada e bloqueada."),
 
     # Banco de Dados - Artisan / Laravel Destrutivo

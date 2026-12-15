@@ -128,7 +128,11 @@ def _split_shell_segments(command: str) -> list[str]:
                     buf = []
                     i += 2
                     continue
-                if ch in (";", "|", "\n", "\r"):
+                if ch in (";", "|", "\n", "\r") or (
+                    ch == "&"
+                    and not (i > 0 and command[i - 1] in (">", "<"))
+                    and not (i + 1 < n and command[i + 1] == ">")
+                ):
                     segs.append("".join(buf))
                     buf = []
                     i += 1

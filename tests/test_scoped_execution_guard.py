@@ -29,6 +29,7 @@ class TestScopedExecutionGuard(unittest.TestCase):
             "echo $(find / -type f)",
             "bash -c 'find / -type f'",
             "env -S \"find / -type f\"",
+            "echo ok & find / -type f",
             "grep -rn foo /",
             "grep --recursive foo /",
             "grep -r foo / | head",

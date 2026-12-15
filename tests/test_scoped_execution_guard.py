@@ -35,6 +35,8 @@ class TestScopedExecutionGuard(unittest.TestCase):
             "{ find / -type f; }",
             "if true; then find / -type f; fi",
             "for x in 1; do find / -type f; done",
+            "exec find / -type f",
+            "exec -a myfind find / -type f",
             "grep -r -efoo /",
             "grep -rn foo /",
             "grep --recursive foo /",

@@ -939,10 +939,14 @@ def inspect_javascript_code(code_str: str) -> Tuple[str, Optional[str]]:
                 if _check_js_path_target(path_literal, "Tentativa de abertura") is not None:
                     return "UNINSPECTABLE", f"openSync em caminho protegido com flags dinâmicas ('{flag_expr}')."
                 continue
-        hit = _check_js_path_target(path_literal, "Tentativa de escrita")
-        if hit:
-            return hit
-        if any(op in m.group(0) for op in ("rename", "copyFile")) and tail.startswith(","):
+        is_copy_op = "copyFile" in m.group(0)
+        if not is_copy_op:
+            hit = _check_js_path_target(path_literal, "Tentativa de escrita")
+            if hit:
+                return hit
+        if is_copy_op or "rename" in m.group(0):
+            if not tail.startswith(","):
+                return "UNINSPECTABLE", "Chamada rename/copyFile JavaScript sem argumento de destino explícito."
             dst_match = re.match(r",\s*" + _JS_STR_OR_ARG_PAT, tail)
             if dst_match:
                 dst_lit, dst_err = _extract_js_static_literal(dst_match.group(1).strip())

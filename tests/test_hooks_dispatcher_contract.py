@@ -801,6 +801,14 @@ class TestHooksDispatcherContract(unittest.TestCase):
                     'import subprocess\nsubprocess.run(["find / -type f"], shell=True)'
                 )
                 self.assertEqual(dec_shell_list, "DENY", reason_shell_list)
+                dec_copy_ro, reason_copy_ro = hd.inspect_javascript_code(
+                    'const fs = require("fs"); fs.copyFileSync("/etc/os-release", "/tmp/os-release-copy")'
+                )
+                self.assertEqual(dec_copy_ro, "ALLOW", reason_copy_ro)
+                dec_copy_dst, _ = hd.inspect_javascript_code(
+                    'const fs = require("fs"); fs.copyFileSync("/tmp/ok.txt", "/etc/passwd")'
+                )
+                self.assertEqual(dec_copy_dst, "DENY")
 
                 empty_ws_conf = hd.validate_path_confinement([hooks_target], None, [])
                 self.assertIsNotNone(empty_ws_conf)

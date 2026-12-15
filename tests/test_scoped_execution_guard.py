@@ -1,0 +1,54 @@
+from __future__ import annotations
+
+import unittest
+from pathlib import Path
+import sys
+
+REPO_ROOT = Path(__file__).resolve().parents[1]
+HOOKS_DIR = REPO_ROOT / "hooks"
+if str(HOOKS_DIR) not in sys.path:
+    sys.path.insert(0, str(HOOKS_DIR))
+
+from scoped_execution_guard import check_unbounded_scan
+
+
+class TestScopedExecutionGuard(unittest.TestCase):
+    def test_blocks_unbounded_find_and_grep_variants(self) -> None:
+        blocked = (
+            "find /",
+            "find ~",
+            "find $HOME",
+            "find -L /",
+            "find /home/user-1 -name '*.py'",
+            "find /Users/dev -type f",
+            "find /etc/",
+            "find ~/",
+            "find -- /",
+            "find / -name '-maxdepth'",
+            "echo ok\nfind /",
+            "grep -rn foo /",
+            "grep --recursive foo /",
+            "grep -r foo / | head",
+            "grep -R foo ~ 2>/dev/null",
+            "echo ok && find /",
+        )
+        for cmd in blocked:
+            with self.subTest(blocked=cmd):
+                self.assertTrue(check_unbounded_scan(cmd), f"Deveria bloquear: {cmd}")
+
+    def test_allows_bounded_or_scoped_scans(self) -> None:
+        allowed = (
+            "find / -maxdepth 2 -name '*.log'",
+            "find src/ -name '*.py'",
+            "grep -rn foo src/",
+            'grep -rn "/" src/',
+            "grep -R pattern ./tests",
+            "echo 'find /' && ls src/",
+        )
+        for cmd in allowed:
+            with self.subTest(allowed=cmd):
+                self.assertFalse(check_unbounded_scan(cmd), f"Não deveria bloquear: {cmd}")
+
+
+if __name__ == "__main__":
+    unittest.main()

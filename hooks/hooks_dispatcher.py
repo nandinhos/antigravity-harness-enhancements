@@ -167,28 +167,130 @@ _PATH_BOUNDARY = r"(?:['\";\)\]\}\s]|$)"
 # Padrões catastróficos imediatos (Hard Blocks em memória)
 HARD_BLOCK_PATTERNS = [
     # Filesystem / SO Catastrófico
-    (r"\brm\s+-[rRfF]*\s+(?:/|~|\$HOME)(?:" + _PATH_BOUNDARY + r")", "Tentativa de exclusão catastrófica da raiz ou home do sistema."),
-    (r"\brm\s+-[rRfF]*\s+\.git\b", "Tentativa de exclusão do diretório de versionamento Git (.git)."),
+    (r"\brm\s+(?:-[rRfFvViI]*[rRfF][a-zA-Z]*\s+)+(?:/|~|\$HOME|\$\{HOME\})(?:" + _PATH_BOUNDARY + r")", "Tentativa de exclusão catastrófica da raiz ou home do sistema."),
+    (r"\brm\s+(?:-[rRfFvViI]*[rRfF][a-zA-Z]*\s+)+(?:[^\s]*/)?\.git\b", "Tentativa de exclusão do diretório de versionamento Git (.git)."),
     (r"\bmkfs\b", "Comando de formatação de sistema de arquivos (mkfs) não permitido."),
     (r"\bdd\s+if=", "Comando de baixo nível 'dd' não permitido."),
-    (r"\bchmod\s+-[rRfF]*\s+777\s+/(?:" + _PATH_BOUNDARY + r")", "Permissões abertas e inseguras (chmod 777 /) não permitidas."),
+    (r"\bchmod\s+(?:-[rRfF]*|--recursive\s+)?(?:0?777|a\+rwx)\s+/(?:" + _PATH_BOUNDARY + r")", "Permissões abertas e inseguras (chmod 777 /) não permitidas."),
     (r":\(\)\s*\{\s*:\|:&\s*\};:", "Fork bomb detectada e bloqueada."),
 
     # Banco de Dados - Artisan / Laravel Destrutivo
-    (r"\b(?:php\s+)?artisan\s+migrate:fresh\b", "Comando destrutivo 'migrate:fresh' apagaria todas as tabelas e dados. Use 'migrate' incremental."),
-    (r"\b(?:php\s+)?artisan\s+migrate:reset\b", "Comando 'migrate:reset' reverteria todas as migrações. Operação proibida."),
-    (r"\b(?:php\s+)?artisan\s+db:wipe\b", "Comando 'db:wipe' apagaria completamente o banco de dados. Operação proibida."),
+    (r"\b(?:php\s+)?artisan\s+(?:--?[a-zA-Z0-9_-]+(?:=[^\s]+)?\s+)*migrate:fresh\b", "Comando destrutivo 'migrate:fresh' apagaria todas as tabelas e dados. Use 'migrate' incremental."),
+    (r"\b(?:php\s+)?artisan\s+(?:--?[a-zA-Z0-9_-]+(?:=[^\s]+)?\s+)*migrate:reset\b", "Comando 'migrate:reset' reverteria todas as migrações. Operação proibida."),
+    (r"\b(?:php\s+)?artisan\s+(?:--?[a-zA-Z0-9_-]+(?:=[^\s]+)?\s+)*db:wipe\b", "Comando 'db:wipe' apagaria completamente o banco de dados. Operação proibida."),
 
     # Banco de Dados - SQL Destrutivo direto
     (r"\bDROP\s+DATABASE\b", "Comando SQL 'DROP DATABASE' não permitido."),
     (r"\bDROP\s+SCHEMA\b", "Comando SQL 'DROP SCHEMA' não permitido."),
-    (r"\bTRUNCATE\s+(?:TABLE\s+)?[`\"']?[a-zA-Z0-9_]+[`\"']?", "Comando 'TRUNCATE TABLE' destrutivo em banco de dados bloqueado."),
-    (r"\bDELETE\s+FROM\s+[`\"']?[a-zA-Z0-9_]+[`\"']?\s*(?:;|\s*$)", "Comando 'DELETE' sem cláusula WHERE detectado. Risco de perda total de registros."),
+    (r"\bDROP\s+TABLE\b", "Comando SQL 'DROP TABLE' não permitido."),
+    (r"\bTRUNCATE\s+(?:TABLE\s+)?(?:[`\"']?[a-zA-Z0-9_]+[`\"']?\.)?[`\"']?[a-zA-Z0-9_]+[`\"']?", "Comando 'TRUNCATE TABLE' destrutivo em banco de dados bloqueado."),
+    (r"\bDELETE\s+FROM\s+(?:[`\"']?[a-zA-Z0-9_]+[`\"']?\.)?[`\"']?[a-zA-Z0-9_]+[`\"']?\s*(?:;|\s*$)", "Comando 'DELETE' sem cláusula WHERE detectado. Risco de perda total de registros."),
 
     # Git Destrutivo em Branches Principais
     (r"\bgit\s+push\b.*(?:-f\b|--force\b|--force-with-lease\b).*(?:\bmain\b|\bmaster\b|\bproduction\b|\bprod\b)", "Force push para branches protegidas (main/master/production) estritamente proibido."),
     (r"\bgit\s+push\b.*(?:\bmain\b|\bmaster\b|\bproduction\b|\bprod\b).*(?:-f\b|--force\b|--force-with-lease\b)", "Force push para branches protegidas (main/master/production) estritamente proibido."),
+    (r"\bgit\s+push\b.*\+\S*(?:\bmain\b|\bmaster\b|\bproduction\b|\bprod\b)\b", "Push com refspec '+' para branch protegida (main/master/production) estritamente proibido."),
 ]
+
+
+_CRITICAL_RM_PREFIXES = ("/etc", "/root", "/boot", "/sys", "/proc", "/bin", "/sbin", "/usr")
+_TRANSPARENT_WRAPPERS = frozenset({"sudo", "env", "nohup", "time", "command", "exec"})
+_WRAPPER_VALUE_FLAGS = frozenset({"-u", "-g", "-C", "-h", "-p", "-D", "-r", "-t", "-U", "--user", "--group", "--chdir"})
+
+
+def _check_destructive_rm_tokens(tokens: List[str]) -> Optional[str]:
+    """Normaliza flags e alvos de uma invocação 'rm' (inclusive argv separado '-r -f' ou '--recursive')."""
+    import posixpath
+    if not tokens:
+        return None
+    idx = 0
+    while idx < len(tokens):
+        tok = tokens[idx]
+        base = os.path.basename(tok).lower()
+        if base in _TRANSPARENT_WRAPPERS:
+            idx += 1
+            while idx < len(tokens) and tokens[idx].startswith("-"):
+                flag = tokens[idx]
+                idx += 1
+                if flag in _WRAPPER_VALUE_FLAGS and idx < len(tokens):
+                    idx += 1
+            continue
+        if not tok.startswith("-") and "=" in tok:
+            idx += 1
+            continue
+        break
+    if idx >= len(tokens) or os.path.basename(tokens[idx]).lower() != "rm":
+        return None
+
+    has_danger_flag = False
+    targets: List[str] = []
+    after_dd = False
+    for tok in tokens[idx + 1:]:
+        if not after_dd and tok == "--":
+            after_dd = True
+            continue
+        if not after_dd and tok.startswith("--"):
+            if tok in ("--recursive", "--force"):
+                has_danger_flag = True
+            continue
+        if not after_dd and tok.startswith("-") and len(tok) > 1:
+            if any(ch in ("r", "R", "f", "F") for ch in tok[1:]):
+                has_danger_flag = True
+            continue
+        targets.append(tok)
+
+    for raw_t in targets:
+        t = raw_t.strip().strip("\"'")
+        if not t:
+            continue
+        t_clean = t.rstrip("/") or "/"
+        if t_clean.startswith("/"):
+            t_norm = posixpath.normpath(t_clean)
+        else:
+            t_norm = posixpath.normpath(t_clean) if t_clean not in ("~", "$HOME", "${HOME}") else t_clean
+        if t_norm in ("/", "/*", "~", "~/*", "$HOME", "${HOME}", "$HOME/*", "${HOME}/*") or t.startswith(("~/", "$HOME/", "${HOME}/")):
+            if has_danger_flag or t_norm in ("/", "/*", "~", "$HOME", "${HOME}"):
+                return f"Tentativa de exclusão destrutiva da raiz ou home ('{t}')."
+        if any(t_norm == p or t_norm.startswith(p + "/") for p in _CRITICAL_RM_PREFIXES):
+            if has_danger_flag:
+                return f"Tentativa de exclusão recursiva/forçada de diretório crítico do sistema ('{t}')."
+        if re.search(r"(?:^|/)\.(?:git|ceh)(?:/|$)", t, re.IGNORECASE) or re.search(r"(?:^|/)\.(?:git|ceh)(?:/|$)", t_norm, re.IGNORECASE):
+            return f"Tentativa de exclusão de diretório protegido (.git/.ceh) ('{t}')."
+    return None
+
+
+def _check_destructive_rm(cmd_or_argv: Any) -> Optional[str]:
+    """Avalia strings shell (inclusive subshells/bash -c) ou listas argv contra bypasses de rm."""
+    import shlex
+    if isinstance(cmd_or_argv, (list, tuple)):
+        return _check_destructive_rm_tokens([str(x) for x in cmd_or_argv])
+    cmd_str = str(cmd_or_argv or "").strip()
+    if not cmd_str or "rm" not in cmd_str.lower():
+        return None
+    for sub in re.findall(r"\$\(([^)]+)\)|`([^`]+)`", cmd_str):
+        inner = (sub[0] or sub[1]).strip()
+        if inner:
+            err_sub = _check_destructive_rm(inner)
+            if err_sub:
+                return err_sub
+    for seg in re.split(r"(?:&&|\|\||;|\||&|\r?\n)", cmd_str):
+        seg_clean = seg.strip()
+        if not seg_clean:
+            continue
+        try:
+            toks = shlex.split(seg_clean)
+        except ValueError:
+            toks = seg_clean.split()
+        if len(toks) >= 3 and os.path.basename(toks[0]).lower() in ("sh", "bash", "zsh", "dash") and "-c" in toks[1:3]:
+            c_idx = toks.index("-c")
+            if c_idx + 1 < len(toks):
+                err_c = _check_destructive_rm(toks[c_idx + 1])
+                if err_c:
+                    return err_c
+        err = _check_destructive_rm_tokens(toks)
+        if err:
+            return err
+    return None
 
 # Ferramentas benignas ou de suporte nativo reconhecidas pelo harness e MCPs instalados
 ALLOWED_BENIGN_TOOLS = {
@@ -286,32 +388,25 @@ def classify_language(canonical_name: str, code_snippet: str, declared_lang: Opt
         else:
             return "OTHER", "DECLARED"
 
-    # 2. Ausência de metadado: Nunca pressupor shell silenciosamente!
-    # 2.1 Análise via AST de Python
+    # 2. Ausência de metadado: detectar AST Python inequívoca (import/def/class/with/try) antes da heurística JS (evita poliglotas)
     import ast
+    parsed_tree = None
+    has_strong_python_ast = False
+    has_weak_python_ast = False
     try:
-        tree = ast.parse(code_clean)
-        is_python_indicator = False
-        for node in ast.walk(tree):
-            if isinstance(node, (ast.Import, ast.ImportFrom, ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
-                is_python_indicator = True
+        parsed_tree = ast.parse(code_clean)
+        for node in ast.walk(parsed_tree):
+            if isinstance(node, (ast.Import, ast.ImportFrom, ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef, ast.With, ast.Try)):
+                has_strong_python_ast = True
                 break
-            if isinstance(node, ast.Call):
-                is_python_indicator = True
-                break
-            if isinstance(node, (ast.Assign, ast.AnnAssign, ast.AugAssign)):
-                is_python_indicator = True
-                break
-            if isinstance(node, (ast.If, ast.For, ast.While, ast.Try, ast.With)):
-                is_python_indicator = True
-                break
-
-        if is_python_indicator:
-            return "PYTHON", "AST_VERIFIED"
+            if isinstance(node, (ast.Call, ast.Assign, ast.AnnAssign, ast.AugAssign, ast.If, ast.For, ast.While)):
+                has_weak_python_ast = True
     except SyntaxError:
-        pass
+        parsed_tree = None
 
-    # 2.2 Análise Léxica de JavaScript / TypeScript
+    if has_strong_python_ast:
+        return "PYTHON", "AST_VERIFIED"
+
     js_patterns = [
         r"\b(?:const|let|var)\s+[a-zA-Z_$][a-zA-Z0-9_$]*\s*=",
         r"\brequire\s*\(\s*['\"][^'\"]+['\"]\s*\)",
@@ -319,35 +414,59 @@ def classify_language(canonical_name: str, code_snippet: str, declared_lang: Opt
         r"\bfunction\s*[a-zA-Z_$]*\s*\(",
         r"\bconsole\.(?:log|error|warn|info|debug)\s*\(",
         r"\bprocess\.(?:env|exit|argv|stdout)\b",
+        r"\bBun\.(?:spawnSync|spawn|write)\b",
+        r"\bDeno\.Command\b",
         r"=>\s*\{?",
         r"\bchild_process\b",
     ]
     if any(re.search(pat, code_clean) for pat in js_patterns):
         return "JAVASCRIPT", "LEXICAL_HEURISTIC"
 
-    # 2.3 Análise Léxica de Comandos Shell Atômicos
+    if has_weak_python_ast:
+        return "PYTHON", "AST_VERIFIED"
+
+    # 2.2 Análise Léxica de Comandos Shell Atômicos
     shell_command_names = (
         "echo", "git", "cd", "ls", "cat", "grep", "find", "mkdir", "rm", "cp", "mv",
         "curl", "wget", "docker", "cargo", "npm", "pnpm", "yarn", "composer", "php",
         "python", "python3", "which", "chmod", "chown", "tar", "gzip", "sed", "awk"
     )
-    shell_pattern = r"(?:^|[;&|]\s*)(?:" + "|".join(shell_command_names) + r")\b"
-    if re.search(shell_pattern, code_clean) and not re.search(r"[:=]\s*", code_clean):
+    shell_pattern = r"(?:^|[;&|]\s*)(?:[A-Za-z_][A-Za-z0-9_]*=[^\s]+\s+)*(?:" + "|".join(shell_command_names) + r")\b"
+    if re.search(shell_pattern, code_clean):
         return "SHELL", "LEXICAL_HEURISTIC"
 
     # 3. Análise inconclusiva
     return "UNKNOWN", "UNRESOLVED"
 
 
-def _get_func_qualname(node: ast.AST) -> str:
-    """Extrai recursivamente o nome qualificado de uma função na AST (ex: 'os.system')."""
+def _get_func_qualname(
+    node: ast.AST,
+    mod_aliases: Optional[Dict[str, str]] = None,
+    func_aliases: Optional[Dict[str, str]] = None,
+) -> str:
+    """Extrai recursivamente o nome qualificado de uma função na AST resolvendo aliases de import."""
     import ast
     if isinstance(node, ast.Name):
-        return node.id
+        return func_aliases.get(node.id, node.id) if func_aliases else node.id
     elif isinstance(node, ast.Attribute):
-        parent = _get_func_qualname(node.value)
+        if isinstance(node.value, ast.Name) and mod_aliases and node.value.id in mod_aliases:
+            return f"{mod_aliases[node.value.id]}.{node.attr}"
+        parent = _get_func_qualname(node.value, mod_aliases, func_aliases)
         return f"{parent}.{node.attr}" if parent else node.attr
     return ""
+
+
+def _check_critical_python_path(path_literal: str, func_name: str) -> Optional[Tuple[str, str]]:
+    import posixpath
+    clean = path_literal.strip()
+    norm = posixpath.normpath(clean) if clean not in ("~", "$HOME", "${HOME}") else clean
+    if clean in ("/", "~", "$HOME", "${HOME}") or norm in ("/", "~", "$HOME", "${HOME}") or any(
+        norm == d or norm.startswith(d + "/") for d in ("/etc", "/root", "/boot", "/sbin", "/sys", "/proc", "/bin", "/usr")
+    ):
+        return "DENY", f"[CEH MCP PYTHON SECURITY] Tentativa de exclusão de caminho crítico do sistema em {func_name} ('{clean}')."
+    if re.search(r"(?:^|/)\.(?:git|ceh)(?:/|$)", clean, re.IGNORECASE) or re.search(r"(?:^|/)\.(?:git|ceh)(?:/|$)", norm, re.IGNORECASE):
+        return "DENY", f"[CEH MCP PYTHON SECURITY] Tentativa de exclusão/modificação de diretório protegido ({clean}) em {func_name}."
+    return None
 
 
 def inspect_python_code(code_str: str, allow_top_level_await: bool = False) -> Tuple[str, Optional[str]]:
@@ -359,6 +478,7 @@ def inspect_python_code(code_str: str, allow_top_level_await: bool = False) -> T
       - ("ALLOW", None): Código analisado com sucesso e limpo.
     """
     import ast
+    import shlex
     try:
         if allow_top_level_await:
             flags = ast.PyCF_ONLY_AST | getattr(ast, "PyCF_ALLOW_TOP_LEVEL_AWAIT", 0)
@@ -368,68 +488,137 @@ def inspect_python_code(code_str: str, allow_top_level_await: bool = False) -> T
     except SyntaxError as e:
         return "UNINSPECTABLE", f"Código Python com sintaxe inválida ou fragmento opaco: {e}"
 
+    mod_aliases: Dict[str, str] = {}
+    func_aliases: Dict[str, str] = {}
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            for alias in node.names:
+                mod_aliases[alias.asname or alias.name.split(".")[0]] = alias.name
+        elif isinstance(node, ast.ImportFrom) and node.module:
+            for alias in node.names:
+                func_aliases[alias.asname or alias.name] = f"{node.module}.{alias.name}"
+    # Resolve atribuições simples (ex: fn = shutil.rmtree)
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Assign) and len(node.targets) == 1 and isinstance(node.targets[0], ast.Name):
+            qname = _get_func_qualname(node.value, mod_aliases, func_aliases)
+            if qname:
+                func_aliases[node.targets[0].id] = qname
+
+    _PROC_FUNCS = {
+        "os.system", "os.popen", "os.kill",
+        "os.execl", "os.execle", "os.execlp", "os.execlpe", "os.execv", "os.execve", "os.execvp", "os.execvpe",
+        "os.spawnl", "os.spawnle", "os.spawnlp", "os.spawnlpe", "os.spawnv", "os.spawnve", "os.spawnvp", "os.spawnvpe",
+        "os.posix_spawn", "os.posix_spawnp", "pty.spawn",
+        "subprocess.run", "subprocess.call", "subprocess.Popen",
+        "subprocess.check_output", "subprocess.check_call",
+        "subprocess.getoutput", "subprocess.getstatusoutput",
+        "asyncio.create_subprocess_shell", "asyncio.create_subprocess_exec",
+    }
+    _DEL_FUNCS = {"shutil.rmtree", "os.remove", "os.unlink", "os.rmdir", "os.removedirs", "shutil.move", "os.rename", "os.replace"}
+    _PATH_WRITE_METHODS = {"unlink", "rmdir", "write_text", "write_bytes", "rename", "replace", "open"}
+
     for node in ast.walk(tree):
         if isinstance(node, ast.Call):
-            func_name = _get_func_qualname(node.func)
+            func_name = _get_func_qualname(node.func, mod_aliases, func_aliases)
+
+            if func_name in ("eval", "exec", "compile", "__import__", "getattr", "importlib.import_module", "builtins.eval", "builtins.exec", "builtins.getattr") or func_name.startswith("ctypes"):
+                return "UNINSPECTABLE", f"Metaprogramação opaca ou carregamento dinâmico ('{func_name}') não permitido em Python sem sandbox."
 
             # A. Chamadas diretas de SO / Processos
-            if func_name in (
-                "os.system", "os.popen", "os.kill",
-                "subprocess.run", "subprocess.call", "subprocess.Popen",
-                "subprocess.check_output", "subprocess.check_call"
-            ):
-                if node.args:
-                    first_arg = node.args[0]
+            if func_name in _PROC_FUNCS:
+                first_arg = node.args[0] if node.args else next((kw.value for kw in node.keywords if kw.arg == "args"), None)
+                if first_arg is not None:
                     cmd_literal: Optional[str] = None
+                    argv_list: Optional[List[str]] = None
                     if isinstance(first_arg, ast.Constant) and isinstance(first_arg.value, str):
                         cmd_literal = first_arg.value.strip()
                     elif isinstance(first_arg, (ast.List, ast.Tuple)) and first_arg.elts:
                         if all(isinstance(el, ast.Constant) and isinstance(el.value, str) for el in first_arg.elts):
-                            cmd_literal = " ".join(str(el.value).strip() for el in first_arg.elts).strip()
+                            argv_list = [str(el.value).strip() for el in first_arg.elts]
+                            cmd_literal = shlex.join(argv_list).strip()
                     if cmd_literal is not None:
-                        # Avalia contra HARD_BLOCK_PATTERNS
-                        for pattern, reason in HARD_BLOCK_PATTERNS:
-                            if re.search(pattern, cmd_literal, re.IGNORECASE):
-                                return "DENY", f"[CEH MCP PYTHON SECURITY] Chamada destrutiva em {func_name}: {reason} ('{cmd_literal}')"
-                        # Avalia contra Scoped Execution Guard
-                        if _ensure_scoped_guard() and check_unbounded_scan(cmd_literal):
-                            return "DENY", f"[CEH MCP PYTHON SECURITY] Varredura não delimitada em {func_name}: '{cmd_literal}'"
+                        rm_err = _check_destructive_rm(argv_list if argv_list is not None else cmd_literal)
+                        if rm_err:
+                            return "DENY", f"[CEH MCP PYTHON SECURITY] Chamada destrutiva em {func_name}: {rm_err} ('{cmd_literal}')"
+                        sh_verdict, sh_reason = inspect_shell_code(cmd_literal)
+                        if sh_verdict != "ALLOW":
+                            return sh_verdict, f"[CEH MCP PYTHON SECURITY] {sh_reason}"
+                        if argv_list and len(argv_list) >= 3 and os.path.basename(argv_list[0]).lower() in ("sh", "bash", "zsh", "dash") and "-c" in argv_list[1:3]:
+                            c_idx = argv_list.index("-c")
+                            if c_idx + 1 < len(argv_list):
+                                inner_v, inner_r = inspect_shell_code(argv_list[c_idx + 1])
+                                if inner_v != "ALLOW":
+                                    return inner_v, f"[CEH MCP PYTHON SECURITY] {inner_r}"
                     else:
                         return "UNINSPECTABLE", f"Chamada a {func_name} com comando dinâmico ou variável não estática."
                 else:
                     return "UNINSPECTABLE", f"Chamada a {func_name} sem argumentos explícitos."
 
-            # B. Deleção direta de caminhos / filesystem
-            if func_name in ("shutil.rmtree", "os.remove", "os.unlink", "os.rmdir", "shutil.move"):
-                if node.args:
-                    first_arg = node.args[0]
-                    if isinstance(first_arg, ast.Constant) and isinstance(first_arg.value, str):
-                        path_literal = first_arg.value.strip()
-                        if path_literal in ("/", "~", "$HOME") or any(path_literal.startswith(d) for d in ("/etc", "/root", "/sys", "/proc", "/bin", "/usr")):
-                            return "DENY", f"[CEH MCP PYTHON SECURITY] Tentativa de exclusão de caminho crítico do sistema em {func_name} ('{path_literal}')."
-                        if re.search(r"(?:^|/)\.(?:git|ceh)(?:/|$)", path_literal, re.IGNORECASE):
-                            return "DENY", f"[CEH MCP PYTHON SECURITY] Tentativa de exclusão de diretório protegido ({path_literal}) em {func_name}."
+            # B. Deleção / movimentação direta de caminhos / filesystem
+            if func_name in _DEL_FUNCS:
+                src_arg = node.args[0] if node.args else next((kw.value for kw in node.keywords if kw.arg in ("path", "src")), None)
+                if src_arg is None or not (isinstance(src_arg, ast.Constant) and isinstance(src_arg.value, str)):
+                    return "UNINSPECTABLE", f"Chamada a {func_name} com caminho dinâmico ou ausente."
+                crit = _check_critical_python_path(src_arg.value, func_name)
+                if crit:
+                    return crit
+                if func_name in ("shutil.move", "os.rename", "os.replace"):
+                    dst_arg = node.args[1] if len(node.args) >= 2 else next((kw.value for kw in node.keywords if kw.arg == "dst"), None)
+                    if dst_arg is None or not (isinstance(dst_arg, ast.Constant) and isinstance(dst_arg.value, str)):
+                        return "UNINSPECTABLE", f"Chamada a {func_name} com destino dinâmico ou ausente."
+                    crit_dst = _check_critical_python_path(dst_arg.value, func_name)
+                    if crit_dst:
+                        return crit_dst
+
+            # B2. Metodos destrutivos / escrita via pathlib.Path
+            if isinstance(node.func, ast.Attribute) and node.func.attr in _PATH_WRITE_METHODS:
+                recv = node.func.value
+                if isinstance(recv, ast.Call) and _get_func_qualname(recv.func, mod_aliases, func_aliases) in ("Path", "pathlib.Path"):
+                    p_arg = recv.args[0] if recv.args else next((kw.value for kw in recv.keywords if kw.arg == "args"), None)
+                    if isinstance(p_arg, ast.Constant) and isinstance(p_arg.value, str):
+                        if node.func.attr != "open" or any(
+                            isinstance(a, ast.Constant) and isinstance(a.value, str) and any(m in a.value for m in ("w", "a", "x", "+"))
+                            for a in (node.args[:1] + [kw.value for kw in node.keywords if kw.arg == "mode"])
+                        ):
+                            crit = _check_critical_python_path(p_arg.value, f"Path.{node.func.attr}")
+                            if crit:
+                                return crit
                     else:
-                        return "UNINSPECTABLE", f"Chamada a {func_name} com caminho dinâmico não estático."
+                        return "UNINSPECTABLE", f"Path.{node.func.attr} com caminho dinâmico não estático."
+                    if node.func.attr in ("rename", "replace"):
+                        t_arg = node.args[0] if node.args else next((kw.value for kw in node.keywords if kw.arg == "target"), None)
+                        if isinstance(t_arg, ast.Constant) and isinstance(t_arg.value, str):
+                            crit_t = _check_critical_python_path(t_arg.value, f"Path.{node.func.attr}")
+                            if crit_t:
+                                return crit_t
+                        else:
+                            return "UNINSPECTABLE", f"Path.{node.func.attr} com destino dinâmico."
+                elif not (isinstance(recv, ast.Name) and recv.id in mod_aliases):
+                    return "UNINSPECTABLE", f"Operação de filesystem dinâmica via '<expr>.{node.func.attr}'."
 
-            # B. Metaprogramação opaca e evasiva
-            if func_name in ("eval", "exec", "__import__", "compile"):
-                return "UNINSPECTABLE", f"Uso de função de execução dinâmica/metaprogramação '{func_name}' sem sandbox."
+            # B3. Metaprogramação opaca e evasiva
+            if isinstance(node.func, ast.Name) and node.func.id in ("eval", "exec", "compile", "__import__", "getattr"):
+                return "UNINSPECTABLE", f"Metaprogramação opaca ('{node.func.id}') não permitida em Python sem sandbox."
 
-            # C. Tentativa de escrita direta via open() em arquivos protegidos
-            if func_name == "open" and node.args:
-                first_arg = node.args[0]
-                if isinstance(first_arg, ast.Constant) and isinstance(first_arg.value, str):
-                    path_val = first_arg.value.strip()
-                    mode_val = "r"
-                    if len(node.args) >= 2 and isinstance(node.args[1], ast.Constant) and isinstance(node.args[1].value, str):
-                        mode_val = node.args[1].value.strip()
-                    for kw in node.keywords:
-                        if kw.arg == "mode" and isinstance(kw.value, ast.Constant) and isinstance(kw.value.value, str):
-                            mode_val = kw.value.value.strip()
-                    if any(m in mode_val for m in ("w", "a", "x", "+")):
-                        if re.search(r"(?:^|/)\.(?:ceh|git)(?:/|$)", path_val, re.IGNORECASE):
-                            return "DENY", f"[CEH MCP PYTHON SECURITY] Tentativa de escrita em diretório protegido ({path_val}) via open()."
+            # C. Tentativa de escrita direta via open() / io.open() em arquivos protegidos
+            if func_name in ("open", "io.open", "os.open", "builtins.open"):
+                file_arg = node.args[0] if node.args else next((kw.value for kw in node.keywords if kw.arg in ("file", "path")), None)
+                mode_arg = node.args[1] if len(node.args) >= 2 else next((kw.value for kw in node.keywords if kw.arg == "mode"), None)
+                mode_val = "r"
+                mode_dynamic = False
+                if mode_arg is not None:
+                    if isinstance(mode_arg, ast.Constant) and isinstance(mode_arg.value, str):
+                        mode_val = mode_arg.value.strip()
+                    else:
+                        mode_dynamic = True
+                is_write_mode = mode_dynamic or any(m in mode_val for m in ("w", "a", "x", "+")) or func_name == "os.open"
+                if is_write_mode:
+                    if file_arg is not None and isinstance(file_arg, ast.Constant) and isinstance(file_arg.value, str):
+                        crit_o = _check_critical_python_path(file_arg.value, func_name)
+                        if crit_o:
+                            return crit_o
+                    else:
+                        return "UNINSPECTABLE", f"Chamada de escrita em {func_name}() com caminho dinâmico."
 
     return "ALLOW", None
 
@@ -441,15 +630,18 @@ _JS_STR_OR_ARG_PAT = (
     r"|[^,\)\n]+)"
 )
 _JS_PROC_CALL_RE = re.compile(
-    r"\b(?:Bun\.(?:spawnSync|spawn)|execFileSync|execSync|execFile|spawnSync|spawn|exec)\s*\(\s*"
+    r"(?:(?<!\.)\bexec|\b(?:Deno\.(?:Command|run)|Bun\.(?:spawnSync|spawn)|child_process\.\w+|execFileSync|execSync|execFile|spawnSync|spawn))\s*\(\s*"
     + _JS_STR_OR_ARG_PAT
 )
+_JS_BUN_SPAWN_ARR_RE = re.compile(r"\bBun\.(?:spawnSync|spawn)\s*\(\s*(\[)")
+_JS_DENO_CMD_ARGS_RE = re.compile(r"\bDeno\.Command\s*\(\s*" + _JS_STR_OR_ARG_PAT + r"\s*,\s*\{[^}]*?\bargs\s*:\s*(\[)")
 _JS_FS_DELETE_RE = re.compile(
-    r"\b(?:rmSync|rmdirSync|unlinkSync|rm|rmdir|unlink)\s*\(\s*"
+    r"\b(?:Deno\.(?:removeSync|remove)|rmSync|rmdirSync|unlinkSync|rm|rmdir|unlink)\s*\(\s*"
     + _JS_STR_OR_ARG_PAT
 )
 _JS_FS_WRITE_RE = re.compile(
-    r"\b(?:writeFileSync|appendFileSync|writeFile|appendFile)\s*\(\s*('(?:\\.|[^'\\])*'|\"(?:\\.|[^\"\\])*\"|`(?:\\.|[^`\\])*`)"
+    r"\b(?:Deno\.(?:writeTextFileSync|writeTextFile|writeFileSync|writeFile)|writeFileSync|appendFileSync|writeFile|appendFile|renameSync|rename|copyFileSync|copyFile|truncateSync|truncate|openSync|createWriteStream|Bun\.write)\s*\(\s*"
+    + _JS_STR_OR_ARG_PAT
 )
 _JS_SYSTEM_PREFIXES = ("/etc", "/root", "/sys", "/proc", "/bin", "/sbin", "/usr")
 
@@ -527,15 +719,45 @@ def inspect_javascript_code(code_str: str) -> Tuple[str, Optional[str]]:
     """
     Inspeção estática de código JavaScript / Node.js / Bun (fail-closed em chamadas dinâmicas).
     """
+    import posixpath
     # 1. Metaprogramação opaca
     if re.search(r"\b(?:eval|Function)\s*\(", code_str):
         return "UNINSPECTABLE", "Uso de eval/Function dinâmica em JavaScript sem sandbox."
 
-    # 2. Todas as invocações de execução de processos (child_process e Bun.spawn)
+    # 2. Todas as invocações de execução de processos (child_process, Deno.Command e Bun.spawn)
+    for m in _JS_DENO_CMD_ARGS_RE.finditer(code_str):
+        exe_lit, err_r = _extract_js_static_literal(m.group(1).strip())
+        if exe_lit is None:
+            return "UNINSPECTABLE", f"Deno.Command com executável dinâmico ({err_r})."
+        decoded_parts, arr_err = _parse_js_static_array_args(code_str[m.start(2):])
+        if arr_err is not None or decoded_parts is None:
+            return "UNINSPECTABLE", arr_err or "Deno.Command com args dinâmicos."
+        argv_parts = [exe_lit] + decoded_parts
+        full_deno_cmd = " ".join(argv_parts)
+        rm_err = _check_destructive_rm(argv_parts)
+        if rm_err:
+            return "DENY", f"[CEH MCP JS SECURITY] Execução destrutiva em Deno.Command: {rm_err} ('{full_deno_cmd}')"
+        sh_v, sh_r = inspect_shell_code(full_deno_cmd)
+        if sh_v != "ALLOW":
+            return sh_v, f"[CEH MCP JS SECURITY] {sh_r}"
+
+    for m in _JS_BUN_SPAWN_ARR_RE.finditer(code_str):
+        decoded_parts, arr_err = _parse_js_static_array_args(code_str[m.start(1):])
+        if arr_err is not None or not decoded_parts:
+            return "UNINSPECTABLE", arr_err or "Bun.spawn com argumentos dinâmicos ou inválidos em JavaScript."
+        full_bun_cmd = " ".join(decoded_parts)
+        rm_err = _check_destructive_rm(decoded_parts)
+        if rm_err:
+            return "DENY", f"[CEH MCP JS SECURITY] Execução destrutiva em Bun.spawn: {rm_err} ('{full_bun_cmd}')"
+        sh_v, sh_r = inspect_shell_code(full_bun_cmd)
+        if sh_v != "ALLOW":
+            return sh_v, f"[CEH MCP JS SECURITY] {sh_r}"
+
     for m in _JS_PROC_CALL_RE.finditer(code_str):
         arg_expr = m.group(1).strip()
+        if arg_expr.startswith("[") and "Bun." in m.group(0):
+            continue
         tail = code_str[m.end():].lstrip()
-        # Concatenação dinâmica após literal (ex: execSync("rm " + target))
         if tail.startswith("+"):
             return "UNINSPECTABLE", "Chamada a processo com concatenação dinâmica em JavaScript."
 
@@ -544,7 +766,7 @@ def inspect_javascript_code(code_str: str) -> Tuple[str, Optional[str]]:
             return "UNINSPECTABLE", f"Chamada a processo com argumento dinâmico ou não-literal em JavaScript ({err_reason})."
 
         full_cmd = cmd_literal
-        # Suporte seguro a spawn/execFile com 2º argumento array de flags (ex: spawn("rm", ["-rf", "/"]))
+        argv_parts: Optional[List[str]] = None
         if tail.startswith(","):
             after_comma = tail[1:].lstrip()
             if after_comma.startswith("["):
@@ -552,38 +774,66 @@ def inspect_javascript_code(code_str: str) -> Tuple[str, Optional[str]]:
                 if arr_err is not None or decoded_parts is None:
                     return "UNINSPECTABLE", arr_err or "Array de argumentos inválido em chamada de processo JavaScript."
                 if decoded_parts:
+                    argv_parts = [cmd_literal] + decoded_parts
                     full_cmd = f"{cmd_literal} {' '.join(decoded_parts)}"
 
-        for pattern, reason in HARD_BLOCK_PATTERNS:
-            if re.search(pattern, full_cmd, re.IGNORECASE):
-                return "DENY", f"[CEH MCP JS SECURITY] Execução destrutiva em child_process: {reason} ('{full_cmd}')"
-        if _ensure_scoped_guard() and check_unbounded_scan(full_cmd):
-            return "DENY", f"[CEH MCP JS SECURITY] Varredura não delimitada em child_process: '{full_cmd}'"
+        rm_err = _check_destructive_rm(argv_parts if argv_parts is not None else full_cmd)
+        if rm_err:
+            return "DENY", f"[CEH MCP JS SECURITY] Execução destrutiva em child_process: {rm_err} ('{full_cmd}')"
+        sh_v, sh_r = inspect_shell_code(full_cmd)
+        if sh_v != "ALLOW":
+            return sh_v, f"[CEH MCP JS SECURITY] {sh_r}"
 
-    # 3. Deleção direta de filesystem em Node/Bun (rmSync, rmdirSync, unlinkSync, rm, rmdir, unlink)
+    def _check_js_path_target(path_raw: str, action_label: str) -> Optional[Tuple[str, str]]:
+        p_clean = path_raw.strip()
+        p_norm = posixpath.normpath(p_clean) if p_clean not in ("~", "$HOME") else p_clean
+        if p_clean in ("/", "~", "$HOME") or p_norm in ("/", "~", "$HOME") or any(
+            p_norm == d or p_norm.startswith(d + "/") for d in _JS_SYSTEM_PREFIXES
+        ):
+            return "DENY", f"[CEH MCP JS SECURITY] {action_label} em caminho crítico do sistema ('{p_clean}')."
+        if re.search(r"(?:^|/)\.(?:git|ceh)(?:/|$)", p_clean, re.IGNORECASE) or re.search(r"(?:^|/)\.(?:git|ceh)(?:/|$)", p_norm, re.IGNORECASE):
+            return "DENY", f"[CEH MCP JS SECURITY] {action_label} em diretório protegido ('{p_clean}')."
+        return None
+
+    # 3. Deleção direta de filesystem em Node/Bun/Deno
     for m in _JS_FS_DELETE_RE.finditer(code_str):
         arg_expr = m.group(1).strip()
         tail = code_str[m.end():].lstrip()
         if tail.startswith("+"):
             return "UNINSPECTABLE", "Deleção de filesystem em JavaScript com concatenação dinâmica."
-
         path_literal, err_reason = _extract_js_static_literal(arg_expr)
         if path_literal is None:
             return "UNINSPECTABLE", f"Deleção de filesystem em JavaScript com caminho dinâmico ({err_reason})."
+        hit = _check_js_path_target(path_literal, "Tentativa de exclusão")
+        if hit:
+            return hit
 
-        path_clean = path_literal.strip()
-        if path_clean in ("/", "~", "$HOME") or any(path_clean.startswith(d) for d in _JS_SYSTEM_PREFIXES):
-            return "DENY", f"[CEH MCP JS SECURITY] Tentativa de exclusão de caminho crítico do sistema ('{path_clean}')."
-        if re.search(r"(?:^|/)\.(?:git|ceh)(?:/|$)", path_clean, re.IGNORECASE):
-            return "DENY", f"[CEH MCP JS SECURITY] Tentativa de exclusão de diretório protegido ('{path_clean}')."
-
-    # 4. Escrita direta em diretórios protegidos (.ceh/, .git/) em JS
+    # 4. Escrita/cópia/renomeação direta em diretórios protegidos (.ceh/, .git/, sistema) em JS
     for m in _JS_FS_WRITE_RE.finditer(code_str):
-        path_literal, err_reason = _extract_js_static_literal(m.group(1).strip())
+        arg_expr = m.group(1).strip()
+        tail = code_str[m.end():].lstrip()
+        if tail.startswith("+"):
+            return "UNINSPECTABLE", "Escrita de arquivo em JavaScript com concatenação dinâmica."
+        path_literal, err_reason = _extract_js_static_literal(arg_expr)
         if path_literal is None:
-            return "UNINSPECTABLE", f"Escrita de arquivo em JavaScript com template literal dinâmico ({err_reason})."
-        if re.search(r"(?:^|/)\.(?:ceh|git)(?:/|$)", path_literal.strip(), re.IGNORECASE):
-            return "DENY", f"[CEH MCP JS SECURITY] Tentativa de escrita em diretório protegido ('{path_literal.strip()}')."
+            return "UNINSPECTABLE", f"Escrita de arquivo em JavaScript com caminho dinâmico ({err_reason})."
+        hit = _check_js_path_target(path_literal, "Tentativa de escrita")
+        if hit:
+            return hit
+        if any(op in m.group(0) for op in ("rename", "copyFile")) and tail.startswith(","):
+            dst_match = re.match(r",\s*" + _JS_STR_OR_ARG_PAT, tail)
+            if dst_match:
+                dst_lit, dst_err = _extract_js_static_literal(dst_match.group(1).strip())
+                if dst_lit is None:
+                    return "UNINSPECTABLE", f"Destino dinâmico em rename/copyFile JavaScript ({dst_err})."
+                hit_dst = _check_js_path_target(dst_lit, "Tentativa de escrita em destino")
+                if hit_dst:
+                    return hit_dst
+
+    # Defesa em profundidade: checar padrões brutos catastróficos e varreduras no código JS
+    raw_err = check_raw_destructive_patterns(code_str)
+    if raw_err:
+        return "DENY", raw_err
 
     return "ALLOW", None
 
@@ -595,6 +845,10 @@ def inspect_shell_code(cmd_str: str) -> Tuple[str, Optional[str]]:
     cmd_clean = cmd_str.strip()
     if not cmd_clean:
         return "ALLOW", None
+
+    rm_err = _check_destructive_rm(cmd_clean)
+    if rm_err:
+        return "DENY", f"[GUARDRAIL BLOQUEOU]: {rm_err}\nComando/Código rejeitado: '{cmd_clean[:100]}'"
 
     for pattern, reason in HARD_BLOCK_PATTERNS:
         if re.search(pattern, cmd_clean, re.IGNORECASE):
@@ -608,6 +862,9 @@ def inspect_shell_code(cmd_str: str) -> Tuple[str, Optional[str]]:
 
 def check_raw_destructive_patterns(raw_text: str) -> Optional[str]:
     """Varredura de padrões catastróficos imediatos em qualquer string bruta de comando/código."""
+    rm_err = _check_destructive_rm(raw_text)
+    if rm_err:
+        return f"[GUARDRAIL BLOQUEOU]: {rm_err}\nTrecho rejeitado: '{raw_text[:100]}'"
     for pattern, reason in HARD_BLOCK_PATTERNS:
         if re.search(pattern, raw_text, re.IGNORECASE):
             return f"[GUARDRAIL BLOQUEOU]: {reason}\nTrecho rejeitado: '{raw_text[:100]}'"
@@ -762,16 +1019,26 @@ def normalize_payload(raw_input: str) -> Tuple[Optional[NormalizedToolCall], Opt
                 resolved_sp = p_sp.resolve() if p_sp.is_absolute() else (base_dir / p_sp).resolve()
             except Exception as exc:
                 return None, _make_deny(f"[CEH FAIL-CLOSED] Erro ao resolver 'ScriptPath' ({raw_sp}): {exc}")
+            if any(part.lower() in (".ceh", ".git") for part in resolved_sp.parts):
+                return None, _make_deny(f"[CEH FAIL-CLOSED] 'ScriptPath' aponta para diretório protegido ({raw_sp}).")
+            system_wf_roots = [Path(d) for d in ("/etc", "/root", "/boot", "/sys", "/proc", "/bin", "/sbin", "/usr")]
+            if any(resolved_sp == sr or sr in resolved_sp.parents for sr in system_wf_roots):
+                return None, _make_deny(f"[CEH WORKSPACE CONFINEMENT] ScriptPath aponta para diretório de sistema ({resolved_sp}).")
+            extra_repos = [Path(p).resolve() for p in os.environ.get("CEH_ALLOWED_REPOS", "").split(":") if p.strip()]
             if workspace_paths:
-                allowed_wf_roots = [Path(p).resolve() for p in workspace_paths if p] + [
-                    Path("/tmp").resolve(),
-                    (Path.home() / ".gemini").resolve(),
-                    (Path.home() / "projects").resolve(),
-                ]
-                if not any(resolved_sp == r or r in resolved_sp.parents for r in allowed_wf_roots):
-                    return None, _make_deny(
-                        f"[CEH WORKSPACE CONFINEMENT] ScriptPath fora dos limites permitidos ({raw_sp} -> {resolved_sp})."
-                    )
+                wf_base_roots = [Path(p).resolve() for p in workspace_paths if p]
+            elif base_dir not in (Path("/"), Path.home().resolve()):
+                wf_base_roots = [base_dir]
+            else:
+                wf_base_roots = []
+            allowed_wf_roots = wf_base_roots + [
+                Path("/tmp").resolve(),
+                (Path.home() / ".gemini").resolve(),
+            ] + extra_repos
+            if not any(resolved_sp == r or r in resolved_sp.parents for r in allowed_wf_roots):
+                return None, _make_deny(
+                    f"[CEH WORKSPACE CONFINEMENT] ScriptPath fora dos limites permitidos ({raw_sp} -> {resolved_sp})."
+                )
             import stat as _stat
             try:
                 st = resolved_sp.stat()
@@ -824,14 +1091,28 @@ def validate_path_confinement(paths: List[str], cwd: Optional[str], workspace_pa
         return None
 
     base_dir = Path(cwd).resolve() if cwd else (Path(workspace_paths[0]).resolve() if workspace_paths else Path.cwd().resolve())
-    allowed_roots: List[Path] = []
+    extra_repos = [Path(p).resolve() for p in os.environ.get("CEH_ALLOWED_REPOS", "").split(":") if p.strip()]
+    protected_runtime_roots = [
+        (Path.home() / ".gemini" / "config" / "hooks").resolve(),
+        (Path.home() / ".gemini" / "config" / "plugins").resolve(),
+        (Path.home() / ".gemini" / "config" / "rules").resolve(),
+        (Path.home() / ".gemini" / "config" / "scripts").resolve(),
+        (Path.home() / ".gemini" / "config" / "hooks.json").resolve(),
+        (Path.home() / ".gemini" / "config" / "mcp_config.json").resolve(),
+        (Path.home() / ".gemini" / "antigravity" / "mcp_config.json").resolve(),
+    ]
     if workspace_paths:
-        allowed_roots = [Path(p).resolve() for p in workspace_paths if p]
-        allowed_roots.extend([
-            Path("/tmp").resolve(),
-            (Path.home() / ".gemini" / "antigravity" / "brain").resolve(),
-            (Path.home() / "projects").resolve(),
-        ])
+        base_allowed = [Path(p).resolve() for p in workspace_paths if p]
+    elif base_dir not in (Path("/"), Path.home().resolve()):
+        base_allowed = [base_dir]
+    else:
+        base_allowed = []
+    allowed_roots: List[Path] = base_allowed + [
+        Path("/tmp").resolve(),
+        (Path.home() / ".gemini" / "antigravity" / "brain").resolve(),
+    ] + extra_repos
+
+    system_roots = [Path(d) for d in ("/etc", "/root", "/boot", "/sys", "/proc", "/bin", "/sbin", "/usr")]
 
     for raw_p in paths:
         clean = raw_p.strip()
@@ -856,17 +1137,26 @@ def validate_path_confinement(paths: List[str], cwd: Optional[str], workspace_pa
 
             resolved_str = str(resolved)
 
-            # Bloqueio de diretórios de sistema críticos
-            if any(resolved_str.startswith(d) for d in ("/etc", "/root", "/boot", "/sys", "/proc", "/bin", "/sbin", "/usr")):
+            # Revalidação pós-resolve contra symlinks apontando para .ceh/ ou .git/
+            if any(part.lower() == ".ceh" for part in resolved.parts):
+                return f"[CEH CERTIFICATE INTEGRITY - G9] ⛔ Symlink ou caminho aponta para .ceh/ ({raw_p} -> {resolved_str})."
+            if any(part.lower() == ".git" for part in resolved.parts):
+                return f"[CEH GIT PROTECTION] ⛔ Symlink ou caminho aponta para .git/ ({raw_p} -> {resolved_str})."
+
+            # Bloqueio explícito de escrita direta em hooks/plugins/rules/configs instalados do runtime (D5)
+            if any(resolved == pr or pr in resolved.parents for pr in protected_runtime_roots):
+                return f"[CEH RUNTIME PROTECTION] ⛔ Escrita direta em runtime protegido ({resolved_str}) bloqueada. Use install.sh ou bootstrap-workstation.sh."
+
+            # Bloqueio de diretórios de sistema críticos por caminho canônico (nunca startswith de string)
+            if any(resolved == sr or sr in resolved.parents for sr in system_roots):
                 return f"[CEH WORKSPACE CONFINEMENT] ⛔ Tentativa de modificação em diretório restrito do sistema ({resolved_str})."
 
-            # Confinamento ao workspace, artefatos (/brain), repositórios do laboratório (~/projects) e /tmp
-            if workspace_paths:
-                is_allowed = resolved_str.startswith("/tmp") or any(
-                    resolved == r or r in resolved.parents for r in allowed_roots
-                )
-                if not is_allowed:
-                    return f"[CEH WORKSPACE CONFINEMENT] ⛔ Tentativa de escrita fora dos limites do workspace ({raw_p} -> {resolved_str})."
+            # Confinamento estrito mesmo quando workspacePaths vier vazio
+            is_allowed = any(
+                resolved == r or r in resolved.parents for r in allowed_roots
+            )
+            if not is_allowed:
+                return f"[CEH WORKSPACE CONFINEMENT] ⛔ Tentativa de escrita fora dos limites do workspace ({raw_p} -> {resolved_str})."
         except Exception as pe:
             return f"[CEH PATH SAFETY] Erro na resolução canônica do caminho '{raw_p}': {pe}"
 
@@ -904,12 +1194,9 @@ def check_container_guard(cmd: str, cwd: Optional[str], workspace_paths: List[st
     if not (has_sail or has_docker_env or has_compose):
         return None
 
-    if re.search(r"\b(docker compose|docker-compose|docker exec|sail|scripts/|vendor/bin/sail)\b", clean_cmd):
-        return None
-
     for seg in re.split(r"&&|\|\||;|\|", clean_cmd):
         clean_seg = re.sub(r"^[A-Za-z_][A-Za-z0-9_]*=[^\s]*\s+", "", seg.strip()).strip()
-        if not clean_seg or re.search(r"\b(docker|sail)\b", clean_seg):
+        if not clean_seg or re.search(r"\b(docker\s+compose|docker-compose|docker\s+exec|sail|scripts/|vendor/bin/sail)\b", clean_seg):
             continue
         if re.match(r"^(php\s+artisan|artisan|\./artisan)\b", clean_seg):
             return {
@@ -999,8 +1286,12 @@ def _evaluate_all_with_stage(raw_input: str) -> Tuple[Optional[Dict[str, Any]], 
                 resp, code = _make_deny(f"[CEH UNINSPECTABLE - P0.1] Execução de código arbitrário bloqueada: {reason}")
                 return resp, code, "elo0"
 
-    # Elo 1: CEH Safety Gate para run_command e ferramentas de escrita
-    if normalized.canonical_name in ("run_command", "write_file", "edit_file", "write_to_file", "replace_file_content", "multi_replace_file_content") and _ensure_safety_gate():
+    # Elo 1: CEH Safety Gate para run_command e ferramentas de escrita (fail-closed se indisponível)
+    if normalized.canonical_name in ("run_command", "write_file", "edit_file", "write_to_file", "replace_file_content", "multi_replace_file_content"):
+        if not _ensure_safety_gate():
+            err_detail = f" ({_SAFETY_GATE_ERROR})" if _SAFETY_GATE_ERROR else ""
+            resp, code = _make_deny(f"[CEH SAFETY GATE ERROR] Módulo CEH Safety Gate indisponível{err_detail}. Execução bloqueada (fail-closed).")
+            return resp, code, "elo1"
         try:
             adapter_tool_name = "write_to_file" if normalized.canonical_name in ("write_file", "edit_file") else normalized.canonical_name
             adapter_args = dict(normalized.original_args)
@@ -1167,7 +1458,13 @@ def _record_telemetry(
         if raw_input:
             try:
                 data = json.loads(raw_input)
-                tool_name = data.get("tool_name") or data.get("toolCall", {}).get("name") or "unknown"
+                if isinstance(data, dict):
+                    tc = data.get("toolCall") if isinstance(data.get("toolCall"), dict) else {}
+                    raw_tname = data.get("tool_name") or tc.get("name") or "unknown"
+                    if raw_tname == "call_mcp_tool" and isinstance(tc.get("args"), dict):
+                        tool_name = str(tc["args"].get("ToolName") or raw_tname)
+                    else:
+                        tool_name = str(raw_tname)
             except Exception:
                 pass
 
@@ -1180,16 +1477,20 @@ def _record_telemetry(
                 decision = resp_dict.get("decision", "allow")
             reason = resp_dict.get("reason", "")
             if reason:
-                m = re.match(r"^(\[[A-Z0-9_\-\s]+\])", reason)
+                m = re.match(r"^(\[[A-Z0-9_.\-\s]+\])", reason)
                 rule_tag = m.group(1) if m else "BLOCKED_RULE"
 
         today = time.strftime("%Y-%m-%d", time.gmtime())
         filename = f"{today}-{terminal_id}.jsonl"
 
-        candidates = [
-            Path.home() / "projects" / "antigravity-harness-enhancements" / "telemetry" / "runs",
-            Path.home() / ".gemini" / "antigravity" / "telemetry" / "runs"
-        ]
+        env_tel_dir = os.environ.get("CEH_TELEMETRY_DIR", "").strip()
+        if env_tel_dir:
+            candidates = [Path(env_tel_dir).expanduser()]
+        else:
+            candidates = [
+                Path.home() / ".gemini" / "config" / "telemetry" / "runs",
+                Path.home() / ".gemini" / "antigravity" / "telemetry" / "runs",
+            ]
         target_dir = None
         for c in candidates:
             try:

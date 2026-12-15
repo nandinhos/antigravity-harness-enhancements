@@ -10,18 +10,127 @@ Aplica limites operacionais determinísticos contra comandos não delimitados:
 """
 import sys
 import json
+import os
 import re
+import shlex
 
-# Padrões perigosos de busca global aberta sem delimitadores de profundidade
-UNBOUNDED_SCAN_PATTERNS = [
-    r"find\s+(~|\$HOME|/home/\w+|/)\s+(?!.*-maxdepth)",
-    r"grep\s+(-r|-R)\s+.*(~|\$HOME|/home/\w+|/)\s*$",
-]
+_UNBOUNDED_TARGETS = ("/", "~", "$HOME", "${HOME}", "/etc", "/var", "/usr", "/opt")
+_FIND_NAME_FLAGS = frozenset({"-name", "-iname", "-path", "-ipath", "-wholename", "-regex", "-iregex"})
+_GREP_VAL_FLAGS = frozenset({"-e", "--regexp", "-f", "--file", "-m", "--max-count", "-A", "-B", "-C", "--include", "--exclude", "--exclude-dir", "--label"})
+
+
+def _is_unbounded_target(raw: str) -> bool:
+    t_raw = raw.strip().strip("\"'")
+    t = t_raw.rstrip("/") or "/"
+    if t in _UNBOUNDED_TARGETS:
+        return True
+    if re.fullmatch(r"/(?:home|Users)/[^/\s]+", t):
+        return True
+    return False
+
+
+def _segment_has_unbounded_scan(seg: str) -> bool:
+    try:
+        tokens = shlex.split(seg)
+    except ValueError:
+        tokens = seg.split()
+    if not tokens:
+        return False
+
+    idx = 0
+    while idx < len(tokens):
+        tok = tokens[idx]
+        if os.path.basename(tok) in ("sudo", "env", "nohup", "time", "command"):
+            idx += 1
+            continue
+        if not tok.startswith("-") and "=" in tok:
+            idx += 1
+            continue
+        break
+    if idx >= len(tokens):
+        return False
+
+    exe = os.path.basename(tokens[idx]).lower()
+    args = tokens[idx + 1:]
+
+    if exe == "find":
+        has_maxdepth = False
+        k = 0
+        while k < len(args):
+            ak = args[k]
+            if ak in _FIND_NAME_FLAGS and k + 1 < len(args):
+                k += 2
+                continue
+            if (ak == "-maxdepth" and k + 1 < len(args) and args[k + 1].isdigit()) or (
+                ak.startswith("-maxdepth=") and ak.split("=", 1)[1].isdigit()
+            ):
+                has_maxdepth = True
+                break
+            k += 1
+        if has_maxdepth:
+            return False
+
+        j = 0
+        while j < len(args):
+            a = args[j]
+            if a == "--":
+                j += 1
+                break
+            if a in ("-H", "-L", "-P"):
+                j += 1
+                continue
+            if a in ("-D", "-O") and j + 1 < len(args):
+                j += 2
+                continue
+            if a.startswith("-O"):
+                j += 1
+                continue
+            break
+        while j < len(args) and not (args[j].startswith("-") or args[j] in ("(", ")", "!")):
+            if _is_unbounded_target(args[j]):
+                return True
+            j += 1
+        return False
+
+    if exe == "grep":
+        is_recursive = any(
+            a == "--recursive"
+            or (a.startswith("-") and not a.startswith("--") and any(c in ("r", "R") for c in a[1:]))
+            for a in args
+        )
+        if is_recursive:
+            has_explicit_pat = any(a in ("-e", "--regexp", "-f", "--file") or a.startswith(("--regexp=", "--file=")) for a in args)
+            pos_args: list[str] = []
+            k = 0
+            after_dd = False
+            while k < len(args):
+                a = args[k]
+                if not after_dd and a == "--":
+                    after_dd = True
+                    k += 1
+                    continue
+                if not after_dd and a in _GREP_VAL_FLAGS and k + 1 < len(args):
+                    k += 2
+                    continue
+                if not after_dd and a.startswith("-") and not a.startswith("--") and any(c in "efmABC" for c in a[1:]) and len(a) == 2 and k + 1 < len(args):
+                    k += 2
+                    continue
+                if after_dd or not a.startswith("-"):
+                    pos_args.append(a)
+                k += 1
+            path_args = pos_args if has_explicit_pat else pos_args[1:]
+            for p in path_args:
+                if _is_unbounded_target(p):
+                    return True
+    return False
+
 
 def check_unbounded_scan(command: str) -> bool:
     cmd_clean = command.strip()
-    for pattern in UNBOUNDED_SCAN_PATTERNS:
-        if re.search(pattern, cmd_clean):
+    if not cmd_clean:
+        return False
+    for seg in re.split(r"(?:&&|\|\||;|\||\r?\n)", cmd_clean):
+        if _segment_has_unbounded_scan(seg.strip()):
             return True
     return False
 

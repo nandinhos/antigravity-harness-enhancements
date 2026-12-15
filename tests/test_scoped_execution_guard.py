@@ -40,6 +40,8 @@ class TestScopedExecutionGuard(unittest.TestCase):
             "2>/dev/null find / -type f",
             ">/tmp/results find / -type f",
             "2> /dev/null find / -type f",
+            "cat <(find / -type f)",
+            "tee >(find / -type f)",
             "grep -r -efoo /",
             "grep -rn foo /",
             "grep --recursive foo /",
@@ -58,6 +60,7 @@ class TestScopedExecutionGuard(unittest.TestCase):
             "grep -rn foo src/",
             'grep -rn "/" src/',
             "grep -r --after-context 1 / src",
+            "grep -r -nA 1 / src",
             "grep -R pattern ./tests",
             "echo 'find /' && ls src/",
         )

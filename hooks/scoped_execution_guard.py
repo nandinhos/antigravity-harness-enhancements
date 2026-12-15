@@ -59,7 +59,7 @@ def _extract_unquoted_subshells(command: str) -> list[str]:
             i += 1
             continue
         if not in_single:
-            if ch == "$" and i + 1 < n and command[i + 1] == "(":
+            if (ch == "$" or (not in_double and ch in ("<", ">"))) and i + 1 < n and command[i + 1] == "(":
                 depth = 1
                 j = i + 2
                 while j < n and depth > 0:
@@ -278,9 +278,14 @@ def _segment_has_unbounded_scan(seg: str, depth: int = 0) -> bool:
                 if not after_dd and a in _GREP_VAL_FLAGS and k + 1 < len(args):
                     k += 2
                     continue
-                if not after_dd and a.startswith("-") and not a.startswith("--") and any(c in "efmABC" for c in a[1:]) and len(a) == 2 and k + 1 < len(args):
-                    k += 2
-                    continue
+                if not after_dd and a.startswith("-") and not a.startswith("--"):
+                    val_idx = next((idx_c for idx_c, ch_c in enumerate(a[1:], start=1) if ch_c in "efmABC"), None)
+                    if val_idx is not None:
+                        if val_idx == len(a) - 1 and k + 1 < len(args):
+                            k += 2
+                        else:
+                            k += 1
+                        continue
                 if after_dd or not a.startswith("-"):
                     pos_args.append(a)
                 k += 1

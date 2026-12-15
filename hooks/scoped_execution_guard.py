@@ -144,11 +144,23 @@ def _split_shell_segments(command: str) -> list[str]:
     return segs
 
 
+_WRAPPER_VAL_FLAGS = frozenset({"-u", "-g", "-C", "-h", "-p", "-r", "-t", "-U", "--user", "--group", "--chdir", "--unset"})
+
+
 def _segment_has_unbounded_scan(seg: str, depth: int = 0) -> bool:
+    if depth > 3:
+        return False
+    seg_clean = seg.strip()
+    if seg_clean and seg_clean[0] in ("(", "{"):
+        inner = seg_clean[1:].strip()
+        if (seg_clean[0] == "(" and inner.endswith(")")) or (seg_clean[0] == "{" and inner.endswith("}")):
+            inner = inner[:-1].strip()
+        return check_unbounded_scan(inner, depth + 1)
+
     try:
-        tokens = shlex.split(seg)
+        tokens = shlex.split(seg_clean)
     except ValueError:
-        tokens = seg.split()
+        tokens = seg_clean.split()
     if not tokens:
         return False
 
@@ -156,17 +168,17 @@ def _segment_has_unbounded_scan(seg: str, depth: int = 0) -> bool:
     while idx < len(tokens):
         tok = tokens[idx]
         base_tok = os.path.basename(tok)
-        if base_tok in ("sudo", "nohup", "time", "command"):
-            idx += 1
-            continue
-        if base_tok == "env":
+        if base_tok in ("sudo", "env", "nohup", "time", "command"):
             idx += 1
             while idx < len(tokens) and tokens[idx].startswith("-"):
-                if tokens[idx] == "-S" and idx + 1 < len(tokens):
+                if base_tok == "env" and tokens[idx] == "-S" and idx + 1 < len(tokens):
                     if check_unbounded_scan(tokens[idx + 1], depth + 1):
                         return True
                     idx += 2
-                    break
+                    continue
+                if tokens[idx] in _WRAPPER_VAL_FLAGS and idx + 1 < len(tokens):
+                    idx += 2
+                    continue
                 idx += 1
             continue
         if not tok.startswith("-") and "=" in tok:

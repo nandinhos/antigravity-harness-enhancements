@@ -62,14 +62,32 @@ def _extract_unquoted_subshells(command: str) -> list[str]:
             if (ch == "$" or (not in_double and ch in ("<", ">"))) and i + 1 < n and command[i + 1] == "(":
                 depth = 1
                 j = i + 2
+                sub_single = False
+                sub_double = False
+                sub_escaped = False
                 while j < n and depth > 0:
-                    if command[j] == "\\":
-                        j += 2
+                    sch = command[j]
+                    if sub_escaped:
+                        sub_escaped = False
+                        j += 1
                         continue
-                    if command[j] == "(":
-                        depth += 1
-                    elif command[j] == ")":
-                        depth -= 1
+                    if sch == "\\" and not sub_single:
+                        sub_escaped = True
+                        j += 1
+                        continue
+                    if sch == "'" and not sub_double:
+                        sub_single = not sub_single
+                        j += 1
+                        continue
+                    if sch == '"' and not sub_single:
+                        sub_double = not sub_double
+                        j += 1
+                        continue
+                    if not sub_single and not sub_double:
+                        if sch == "(":
+                            depth += 1
+                        elif sch == ")":
+                            depth -= 1
                     j += 1
                 if depth == 0:
                     subs.append(command[i + 2:j - 1])

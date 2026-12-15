@@ -46,6 +46,7 @@ class TestScopedExecutionGuard(unittest.TestCase):
             "timeout -s KILL 5s find / -type f",
             "command -p find / -type f",
             "( ( ( ( find / -type f ) ) ) )",
+            'echo "$(printf \')\'; find / -type f)"',
             "grep -r -efoo /",
             "grep -rn foo /",
             "grep --recursive foo /",

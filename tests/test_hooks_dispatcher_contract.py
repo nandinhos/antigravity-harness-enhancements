@@ -760,6 +760,27 @@ class TestHooksDispatcherContract(unittest.TestCase):
                 )
                 self.assertIn(dec_path_var, ("DENY", "UNINSPECTABLE"), reason_path_var)
 
+                # Regressões Codex 2ª rodada no PR #6 (escopo de alias Python + flags de openSync)
+                dec_scoped, reason_scoped = hd.inspect_python_code(
+                    'import os\ndef unrelated():\n    import math as os\nos.system("rm -rf /")'
+                )
+                self.assertEqual(dec_scoped, "DENY", reason_scoped)
+
+                dec_open_ro, reason_open_ro = hd.inspect_javascript_code(
+                    'const fs = require("fs"); fs.openSync("/etc/os-release", "r")'
+                )
+                self.assertEqual(dec_open_ro, "ALLOW", reason_open_ro)
+
+                dec_open_w, reason_open_w = hd.inspect_javascript_code(
+                    'const fs = require("fs"); fs.openSync("/etc/passwd", "w")'
+                )
+                self.assertEqual(dec_open_w, "DENY", reason_open_w)
+
+                dec_open_dyn, reason_open_dyn = hd.inspect_javascript_code(
+                    'const fs = require("fs"); fs.openSync("/etc/passwd", modeVar)'
+                )
+                self.assertIn(dec_open_dyn, ("DENY", "UNINSPECTABLE"), reason_open_dyn)
+
                 empty_ws_conf = hd.validate_path_confinement([hooks_target], None, [])
                 self.assertIsNotNone(empty_ws_conf)
 

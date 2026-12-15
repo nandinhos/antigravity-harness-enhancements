@@ -439,21 +439,49 @@ def classify_language(canonical_name: str, code_snippet: str, declared_lang: Opt
     return "UNKNOWN", "UNRESOLVED"
 
 
-def _get_func_qualname(
+def _get_func_qualnames(
     node: ast.AST,
-    mod_aliases: Optional[Dict[str, str]] = None,
-    func_aliases: Optional[Dict[str, str]] = None,
-) -> str:
-    """Extrai recursivamente o nome qualificado de uma função na AST resolvendo aliases de import."""
+    mod_aliases: Optional[Dict[str, Any]] = None,
+    func_aliases: Optional[Dict[str, Any]] = None,
+) -> List[str]:
+    """Extrai todos os possíveis nomes qualificados na AST resolvendo aliases sem sobrescrever escopos."""
     import ast
     if isinstance(node, ast.Name):
-        return func_aliases.get(node.id, node.id) if func_aliases else node.id
+        out: List[str] = []
+        if func_aliases and node.id in func_aliases:
+            vals = func_aliases[node.id]
+            out.extend(sorted(vals) if isinstance(vals, (set, list, tuple)) else [str(vals)])
+        if not out or node.id in ("open", "eval", "exec", "compile", "__import__", "getattr", "Path", "PurePath", "PosixPath"):
+            if node.id not in out:
+                out.append(node.id)
+        return out
     elif isinstance(node, ast.Attribute):
+        out = []
+        seen = set()
         if isinstance(node.value, ast.Name) and mod_aliases and node.value.id in mod_aliases:
-            return f"{mod_aliases[node.value.id]}.{node.attr}"
-        parent = _get_func_qualname(node.value, mod_aliases, func_aliases)
-        return f"{parent}.{node.attr}" if parent else node.attr
-    return ""
+            vals = mod_aliases[node.value.id]
+            for mod in (sorted(vals) if isinstance(vals, (set, list, tuple)) else [str(vals)]):
+                cand = f"{mod}.{node.attr}"
+                if cand not in seen:
+                    seen.add(cand)
+                    out.append(cand)
+        for parent in _get_func_qualnames(node.value, mod_aliases, func_aliases):
+            cand = f"{parent}.{node.attr}" if parent else node.attr
+            if cand not in seen:
+                seen.add(cand)
+                out.append(cand)
+        return out
+    return []
+
+
+def _get_func_qualname(
+    node: ast.AST,
+    mod_aliases: Optional[Dict[str, Any]] = None,
+    func_aliases: Optional[Dict[str, Any]] = None,
+) -> str:
+    """Extrai o primeiro nome qualificado resolvido para uma chamada na AST."""
+    names = _get_func_qualnames(node, mod_aliases, func_aliases)
+    return names[0] if names else ""
 
 
 def _check_critical_python_path(path_literal: str, func_name: str) -> Optional[Tuple[str, str]]:
@@ -488,25 +516,27 @@ def inspect_python_code(code_str: str, allow_top_level_await: bool = False) -> T
     except SyntaxError as e:
         return "UNINSPECTABLE", f"Código Python com sintaxe inválida ou fragmento opaco: {e}"
 
-    mod_aliases: Dict[str, str] = {}
-    func_aliases: Dict[str, str] = {}
+    mod_aliases: Dict[str, set[str]] = {}
+    func_aliases: Dict[str, set[str]] = {}
     path_vars: set[str] = set()
     for node in ast.walk(tree):
         if isinstance(node, ast.Import):
             for alias in node.names:
                 if alias.asname:
-                    mod_aliases[alias.asname] = alias.name
+                    mod_aliases.setdefault(alias.asname, set()).add(alias.name)
                 else:
                     top_mod = alias.name.split(".")[0]
-                    mod_aliases[top_mod] = top_mod
+                    mod_aliases.setdefault(top_mod, set()).add(top_mod)
         elif isinstance(node, ast.ImportFrom) and node.module:
             for alias in node.names:
-                func_aliases[alias.asname or alias.name] = f"{node.module}.{alias.name}"
+                func_aliases.setdefault(alias.asname or alias.name, set()).add(f"{node.module}.{alias.name}")
 
     def _is_pathlib_expr(expr: ast.AST) -> bool:
         if isinstance(expr, ast.Call):
-            q = _get_func_qualname(expr.func, mod_aliases, func_aliases)
-            if q in ("Path", "pathlib.Path", "PurePath", "pathlib.PurePath", "PosixPath", "pathlib.PosixPath"):
+            if any(
+                q in ("Path", "pathlib.Path", "PurePath", "pathlib.PurePath", "PosixPath", "pathlib.PosixPath")
+                for q in _get_func_qualnames(expr.func, mod_aliases, func_aliases)
+            ):
                 return True
             if isinstance(expr.func, ast.Attribute):
                 return _is_pathlib_expr(expr.func.value)
@@ -519,13 +549,12 @@ def inspect_python_code(code_str: str, allow_top_level_await: bool = False) -> T
             return _is_pathlib_expr(expr.value)
         return False
 
-    # Resolve atribuições simples (ex: fn = shutil.rmtree, p = Path('.git'))
+    # Resolve atribuições simples (ex: fn = shutil.rmtree, p = Path('.git')) acumulando por nome
     for _ in range(2):
         for node in ast.walk(tree):
             if isinstance(node, ast.Assign) and len(node.targets) == 1 and isinstance(node.targets[0], ast.Name):
-                qname = _get_func_qualname(node.value, mod_aliases, func_aliases)
-                if qname:
-                    func_aliases[node.targets[0].id] = qname
+                for qname in _get_func_qualnames(node.value, mod_aliases, func_aliases):
+                    func_aliases.setdefault(node.targets[0].id, set()).add(qname)
                 if _is_pathlib_expr(node.value):
                     path_vars.add(node.targets[0].id)
 
@@ -545,61 +574,64 @@ def inspect_python_code(code_str: str, allow_top_level_await: bool = False) -> T
 
     for node in ast.walk(tree):
         if isinstance(node, ast.Call):
-            func_name = _get_func_qualname(node.func, mod_aliases, func_aliases)
+            cand_names = _get_func_qualnames(node.func, mod_aliases, func_aliases)
 
-            if func_name in ("eval", "exec", "compile", "__import__", "getattr", "importlib.import_module", "builtins.eval", "builtins.exec", "builtins.getattr") or func_name.startswith("ctypes"):
-                return "UNINSPECTABLE", f"Metaprogramação opaca ou carregamento dinâmico ('{func_name}') não permitido em Python sem sandbox."
+            for func_name in cand_names:
+                if func_name in ("eval", "exec", "compile", "__import__", "getattr", "importlib.import_module", "builtins.eval", "builtins.exec", "builtins.getattr") or func_name.startswith("ctypes"):
+                    return "UNINSPECTABLE", f"Metaprogramação opaca ou carregamento dinâmico ('{func_name}') não permitido em Python sem sandbox."
 
-            # A. Chamadas diretas de SO / Processos
-            if func_name in _PROC_FUNCS:
-                first_arg = node.args[0] if node.args else next((kw.value for kw in node.keywords if kw.arg == "args"), None)
-                if first_arg is not None:
-                    cmd_literal: Optional[str] = None
-                    argv_list: Optional[List[str]] = None
-                    if isinstance(first_arg, ast.Constant) and isinstance(first_arg.value, str):
-                        cmd_literal = first_arg.value.strip()
-                    elif isinstance(first_arg, (ast.List, ast.Tuple)) and first_arg.elts:
-                        if all(isinstance(el, ast.Constant) and isinstance(el.value, str) for el in first_arg.elts):
-                            argv_list = [str(el.value).strip() for el in first_arg.elts]
-                            cmd_literal = shlex.join(argv_list).strip()
-                    if cmd_literal is not None:
-                        rm_err = _check_destructive_rm(argv_list if argv_list is not None else cmd_literal)
-                        if rm_err:
-                            return "DENY", f"[CEH MCP PYTHON SECURITY] Chamada destrutiva em {func_name}: {rm_err} ('{cmd_literal}')"
-                        sh_verdict, sh_reason = inspect_shell_code(cmd_literal)
-                        if sh_verdict != "ALLOW":
-                            return sh_verdict, f"[CEH MCP PYTHON SECURITY] {sh_reason}"
-                        if argv_list and len(argv_list) >= 3 and os.path.basename(argv_list[0]).lower() in ("sh", "bash", "zsh", "dash") and "-c" in argv_list[1:3]:
-                            c_idx = argv_list.index("-c")
-                            if c_idx + 1 < len(argv_list):
-                                inner_v, inner_r = inspect_shell_code(argv_list[c_idx + 1])
-                                if inner_v != "ALLOW":
-                                    return inner_v, f"[CEH MCP PYTHON SECURITY] {inner_r}"
+                # A. Chamadas diretas de SO / Processos
+                if func_name in _PROC_FUNCS:
+                    first_arg = node.args[0] if node.args else next((kw.value for kw in node.keywords if kw.arg == "args"), None)
+                    if first_arg is not None:
+                        cmd_literal: Optional[str] = None
+                        argv_list: Optional[List[str]] = None
+                        if isinstance(first_arg, ast.Constant) and isinstance(first_arg.value, str):
+                            cmd_literal = first_arg.value.strip()
+                        elif isinstance(first_arg, (ast.List, ast.Tuple)) and first_arg.elts:
+                            if all(isinstance(el, ast.Constant) and isinstance(el.value, str) for el in first_arg.elts):
+                                argv_list = [str(el.value).strip() for el in first_arg.elts]
+                                cmd_literal = shlex.join(argv_list).strip()
+                        if cmd_literal is not None:
+                            rm_err = _check_destructive_rm(argv_list if argv_list is not None else cmd_literal)
+                            if rm_err:
+                                return "DENY", f"[CEH MCP PYTHON SECURITY] Chamada destrutiva em {func_name}: {rm_err} ('{cmd_literal}')"
+                            sh_verdict, sh_reason = inspect_shell_code(cmd_literal)
+                            if sh_verdict != "ALLOW":
+                                return sh_verdict, f"[CEH MCP PYTHON SECURITY] {sh_reason}"
+                            if argv_list and len(argv_list) >= 3 and os.path.basename(argv_list[0]).lower() in ("sh", "bash", "zsh", "dash") and "-c" in argv_list[1:3]:
+                                c_idx = argv_list.index("-c")
+                                if c_idx + 1 < len(argv_list):
+                                    inner_v, inner_r = inspect_shell_code(argv_list[c_idx + 1])
+                                    if inner_v != "ALLOW":
+                                        return inner_v, f"[CEH MCP PYTHON SECURITY] {inner_r}"
+                        else:
+                            return "UNINSPECTABLE", f"Chamada a {func_name} com comando dinâmico ou variável não estática."
                     else:
-                        return "UNINSPECTABLE", f"Chamada a {func_name} com comando dinâmico ou variável não estática."
-                else:
-                    return "UNINSPECTABLE", f"Chamada a {func_name} sem argumentos explícitos."
+                        return "UNINSPECTABLE", f"Chamada a {func_name} sem argumentos explícitos."
 
-            # B. Deleção / movimentação direta de caminhos / filesystem
-            if func_name in _DEL_FUNCS:
-                src_arg = node.args[0] if node.args else next((kw.value for kw in node.keywords if kw.arg in ("path", "src")), None)
-                if src_arg is None or not (isinstance(src_arg, ast.Constant) and isinstance(src_arg.value, str)):
-                    return "UNINSPECTABLE", f"Chamada a {func_name} com caminho dinâmico ou ausente."
-                crit = _check_critical_python_path(src_arg.value, func_name)
-                if crit:
-                    return crit
-                if func_name in ("shutil.move", "os.rename", "os.replace"):
-                    dst_arg = node.args[1] if len(node.args) >= 2 else next((kw.value for kw in node.keywords if kw.arg == "dst"), None)
-                    if dst_arg is None or not (isinstance(dst_arg, ast.Constant) and isinstance(dst_arg.value, str)):
-                        return "UNINSPECTABLE", f"Chamada a {func_name} com destino dinâmico ou ausente."
-                    crit_dst = _check_critical_python_path(dst_arg.value, func_name)
-                    if crit_dst:
-                        return crit_dst
+                # B. Deleção / movimentação direta de caminhos / filesystem
+                if func_name in _DEL_FUNCS:
+                    src_arg = node.args[0] if node.args else next((kw.value for kw in node.keywords if kw.arg in ("path", "src")), None)
+                    if src_arg is None or not (isinstance(src_arg, ast.Constant) and isinstance(src_arg.value, str)):
+                        return "UNINSPECTABLE", f"Chamada a {func_name} com caminho dinâmico ou ausente."
+                    crit = _check_critical_python_path(src_arg.value, func_name)
+                    if crit:
+                        return crit
+                    if func_name in ("shutil.move", "os.rename", "os.replace"):
+                        dst_arg = node.args[1] if len(node.args) >= 2 else next((kw.value for kw in node.keywords if kw.arg == "dst"), None)
+                        if dst_arg is None or not (isinstance(dst_arg, ast.Constant) and isinstance(dst_arg.value, str)):
+                            return "UNINSPECTABLE", f"Chamada a {func_name} com destino dinâmico ou ausente."
+                        crit_dst = _check_critical_python_path(dst_arg.value, func_name)
+                        if crit_dst:
+                            return crit_dst
 
             # B2. Metodos destrutivos / escrita via pathlib.Path
             if isinstance(node.func, ast.Attribute) and node.func.attr in _PATH_WRITE_METHODS:
                 recv = node.func.value
-                is_direct_path_ctor = isinstance(recv, ast.Call) and _get_func_qualname(recv.func, mod_aliases, func_aliases) in ("Path", "pathlib.Path")
+                is_direct_path_ctor = isinstance(recv, ast.Call) and any(
+                    q in ("Path", "pathlib.Path") for q in _get_func_qualnames(recv.func, mod_aliases, func_aliases)
+                )
                 if is_direct_path_ctor:
                     p_arg = recv.args[0] if recv.args else next((kw.value for kw in recv.keywords if kw.arg == "args"), None)
                     if isinstance(p_arg, ast.Constant) and isinstance(p_arg.value, str):
@@ -631,24 +663,25 @@ def inspect_python_code(code_str: str, allow_top_level_await: bool = False) -> T
                 return "UNINSPECTABLE", f"Metaprogramação opaca ('{node.func.id}') não permitida em Python sem sandbox."
 
             # C. Tentativa de escrita direta via open() / io.open() em arquivos protegidos
-            if func_name in ("open", "io.open", "os.open", "builtins.open"):
-                file_arg = node.args[0] if node.args else next((kw.value for kw in node.keywords if kw.arg in ("file", "path")), None)
-                mode_arg = node.args[1] if len(node.args) >= 2 else next((kw.value for kw in node.keywords if kw.arg == "mode"), None)
-                mode_val = "r"
-                mode_dynamic = False
-                if mode_arg is not None:
-                    if isinstance(mode_arg, ast.Constant) and isinstance(mode_arg.value, str):
-                        mode_val = mode_arg.value.strip()
-                    else:
-                        mode_dynamic = True
-                is_write_mode = mode_dynamic or any(m in mode_val for m in ("w", "a", "x", "+")) or func_name == "os.open"
-                if is_write_mode:
-                    if file_arg is not None and isinstance(file_arg, ast.Constant) and isinstance(file_arg.value, str):
-                        crit_o = _check_critical_python_path(file_arg.value, func_name)
-                        if crit_o:
-                            return crit_o
-                    else:
-                        return "UNINSPECTABLE", f"Chamada de escrita em {func_name}() com caminho dinâmico."
+            for func_name in cand_names:
+                if func_name in ("open", "io.open", "os.open", "builtins.open"):
+                    file_arg = node.args[0] if node.args else next((kw.value for kw in node.keywords if kw.arg in ("file", "path")), None)
+                    mode_arg = node.args[1] if len(node.args) >= 2 else next((kw.value for kw in node.keywords if kw.arg == "mode"), None)
+                    mode_val = "r"
+                    mode_dynamic = False
+                    if mode_arg is not None:
+                        if isinstance(mode_arg, ast.Constant) and isinstance(mode_arg.value, str):
+                            mode_val = mode_arg.value.strip()
+                        else:
+                            mode_dynamic = True
+                    is_write_mode = mode_dynamic or any(m in mode_val for m in ("w", "a", "x", "+")) or func_name == "os.open"
+                    if is_write_mode:
+                        if file_arg is not None and isinstance(file_arg, ast.Constant) and isinstance(file_arg.value, str):
+                            crit_o = _check_critical_python_path(file_arg.value, func_name)
+                            if crit_o:
+                                return crit_o
+                        else:
+                            return "UNINSPECTABLE", f"Chamada de escrita em {func_name}() com caminho dinâmico."
 
     return "ALLOW", None
 
@@ -840,6 +873,7 @@ def inspect_javascript_code(code_str: str) -> Tuple[str, Optional[str]]:
 
     # 4. Escrita/cópia/renomeação direta em diretórios protegidos (.ceh/, .git/, sistema) em JS
     for m in _JS_FS_WRITE_RE.finditer(code_str):
+        is_open_op = "openSync" in m.group(0)
         arg_expr = m.group(1).strip()
         tail = code_str[m.end():].lstrip()
         if tail.startswith("+"):
@@ -847,6 +881,23 @@ def inspect_javascript_code(code_str: str) -> Tuple[str, Optional[str]]:
         path_literal, err_reason = _extract_js_static_literal(arg_expr)
         if path_literal is None:
             return "UNINSPECTABLE", f"Escrita de arquivo em JavaScript com caminho dinâmico ({err_reason})."
+        if is_open_op:
+            if not tail.startswith(","):
+                continue
+            flag_match = re.match(r",\s*" + _JS_STR_OR_ARG_PAT, tail)
+            if not flag_match:
+                return "UNINSPECTABLE", "Chamada openSync JavaScript com flags malformadas ou dinâmicas."
+            flag_expr = flag_match.group(1).strip()
+            flag_lit, _ = _extract_js_static_literal(flag_expr)
+            if flag_lit is not None:
+                if flag_lit in ("r", "rs", "sr"):
+                    continue
+            elif flag_expr in ("fs.constants.O_RDONLY", "constants.O_RDONLY", "O_RDONLY"):
+                continue
+            else:
+                if _check_js_path_target(path_literal, "Tentativa de abertura") is not None:
+                    return "UNINSPECTABLE", f"openSync em caminho protegido com flags dinâmicas ('{flag_expr}')."
+                continue
         hit = _check_js_path_target(path_literal, "Tentativa de escrita")
         if hit:
             return hit

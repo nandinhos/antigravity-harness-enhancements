@@ -708,6 +708,7 @@ _JS_PROC_CALL_RE = re.compile(
     r"(?:(?<!\.)\bexec|\b(?:Deno\.(?:Command|run)|Bun\.(?:spawnSync|spawn)|child_process\.\w+|execFileSync|execSync|execFile|spawnSync|spawn))\s*\(\s*"
     + _JS_STR_OR_ARG_PAT
 )
+_JS_MEMBER_EXEC_RE = re.compile(r"\b([A-Za-z_$][\w$]*)\.exec\s*\(\s*" + _JS_STR_OR_ARG_PAT)
 _JS_BUN_SPAWN_ARR_RE = re.compile(r"\bBun\.(?:spawnSync|spawn)\s*\(\s*(\[)")
 _JS_DENO_CMD_ARGS_RE = re.compile(r"\bDeno\.Command\s*\(\s*" + _JS_STR_OR_ARG_PAT + r"\s*,\s*\{[^}]*?\bargs\s*:\s*(\[)")
 _JS_FS_DELETE_RE = re.compile(
@@ -858,6 +859,24 @@ def inspect_javascript_code(code_str: str) -> Tuple[str, Optional[str]]:
         sh_v, sh_r = inspect_shell_code(full_cmd)
         if sh_v != "ALLOW":
             return sh_v, f"[CEH MCP JS SECURITY] {sh_r}"
+
+    if "child_process" in code_str:
+        for m in _JS_MEMBER_EXEC_RE.finditer(code_str):
+            if m.group(1) == "child_process":
+                continue
+            arg_expr = m.group(2).strip()
+            tail = code_str[m.end():].lstrip()
+            if tail.startswith("+"):
+                return "UNINSPECTABLE", "Chamada a processo com concatenação dinâmica em JavaScript."
+            cmd_literal, err_reason = _extract_js_static_literal(arg_expr)
+            if cmd_literal is None:
+                return "UNINSPECTABLE", f"Chamada a processo via {m.group(1)}.exec com argumento dinâmico ({err_reason})."
+            rm_err = _check_destructive_rm(cmd_literal)
+            if rm_err:
+                return "DENY", f"[CEH MCP JS SECURITY] Execução destrutiva em {m.group(1)}.exec: {rm_err} ('{cmd_literal}')"
+            sh_v, sh_r = inspect_shell_code(cmd_literal)
+            if sh_v != "ALLOW":
+                return sh_v, f"[CEH MCP JS SECURITY] {sh_r}"
 
     def _check_js_path_target(path_raw: str, action_label: str) -> Optional[Tuple[str, str]]:
         p_clean = path_raw.strip()

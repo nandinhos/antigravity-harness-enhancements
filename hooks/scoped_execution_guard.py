@@ -168,10 +168,13 @@ def _segment_has_unbounded_scan(seg: str, depth: int = 0) -> bool:
     while idx < len(tokens):
         tok = tokens[idx]
         base_tok = os.path.basename(tok)
-        if base_tok in ("sudo", "env", "nohup", "time", "command"):
+        if base_tok in ("sudo", "nohup", "time", "command", "if", "then", "else", "elif", "do", "while", "until", "!"):
+            idx += 1
+            continue
+        if base_tok == "env":
             idx += 1
             while idx < len(tokens) and tokens[idx].startswith("-"):
-                if base_tok == "env" and tokens[idx] == "-S" and idx + 1 < len(tokens):
+                if tokens[idx] == "-S" and idx + 1 < len(tokens):
                     if check_unbounded_scan(tokens[idx + 1], depth + 1):
                         return True
                     idx += 2
@@ -246,7 +249,13 @@ def _segment_has_unbounded_scan(seg: str, depth: int = 0) -> bool:
             for a in args
         )
         if is_recursive:
-            has_explicit_pat = any(a in ("-e", "--regexp", "-f", "--file") or a.startswith(("--regexp=", "--file=")) for a in args)
+            args_before_dd = args[:args.index("--")] if "--" in args else args
+            has_explicit_pat = any(
+                a in ("-e", "--regexp", "-f", "--file")
+                or a.startswith(("--regexp=", "--file="))
+                or (a.startswith("-") and not a.startswith("--") and any(c in "ef" for c in a[1:]))
+                for a in args_before_dd
+            )
             pos_args: list[str] = []
             k = 0
             after_dd = False

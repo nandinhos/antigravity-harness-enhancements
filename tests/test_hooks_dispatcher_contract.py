@@ -793,6 +793,10 @@ class TestHooksDispatcherContract(unittest.TestCase):
                 self.assertEqual(dec_subshell_scan[0], "DENY")
                 dec_chmod_rec = hd.inspect_shell_code("chmod -R 777 /")
                 self.assertEqual(dec_chmod_rec[0], "DENY")
+                dec_cp_exec, reason_cp_exec = hd.inspect_javascript_code(
+                    'const cp = require("child_process"); const cmd = ["rm", "-rf", "/"].join(" "); cp.exec(cmd);'
+                )
+                self.assertIn(dec_cp_exec, ("DENY", "UNINSPECTABLE"), reason_cp_exec)
 
                 empty_ws_conf = hd.validate_path_confinement([hooks_target], None, [])
                 self.assertIsNotNone(empty_ws_conf)

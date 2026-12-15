@@ -33,19 +33,15 @@ def _is_unbounded_target(raw: str) -> bool:
     return False
 
 
-_COMMENT_PREV_CHARS = frozenset({" ", "\t", "\n", "\r", ";", "&", "|", "(", ")", "{", "}"})
+_COMMENT_PREV_CHARS = frozenset({" ", "\t", "\n", "\r", ";", "&", "|", "(", ")", "<", ">"})
 
 
 def _skip_shell_comment(text: str, idx: int) -> int | None:
     """Se text[idx] iniciar comentário unquoted, retorna índice da quebra de linha ou len(text)."""
     if text[idx] != "#":
         return None
-    if idx > 0:
-        prev = text[idx - 1]
-        if prev not in _COMMENT_PREV_CHARS:
-            return None
-        if prev == "{" and idx >= 2 and text[idx - 2] == "$":
-            return None
+    if idx > 0 and text[idx - 1] not in _COMMENT_PREV_CHARS:
+        return None
     n = len(text)
     k = idx + 1
     while k < n and text[k] not in ("\n", "\r"):

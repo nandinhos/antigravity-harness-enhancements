@@ -58,6 +58,9 @@ class TestScopedExecutionGuard(unittest.TestCase):
             'echo ok # "\nfind / -type f',
             'echo "$(echo ok # (\nfind / -type f)"',
             "( echo ok # (\nfind / -type f )",
+            "echo foo}#bar; find / -type f",
+            "echo foo{#bar; find / -type f",
+            "( # )\nfind / -type f )",
         )
         for cmd in blocked:
             with self.subTest(blocked=cmd):

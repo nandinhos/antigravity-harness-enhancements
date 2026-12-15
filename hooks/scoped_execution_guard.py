@@ -33,6 +33,26 @@ def _is_unbounded_target(raw: str) -> bool:
     return False
 
 
+_COMMENT_PREV_CHARS = frozenset({" ", "\t", "\n", "\r", ";", "&", "|", "(", ")", "{", "}"})
+
+
+def _skip_shell_comment(text: str, idx: int) -> int | None:
+    """Se text[idx] iniciar comentário unquoted, retorna índice da quebra de linha ou len(text)."""
+    if text[idx] != "#":
+        return None
+    if idx > 0:
+        prev = text[idx - 1]
+        if prev not in _COMMENT_PREV_CHARS:
+            return None
+        if prev == "{" and idx >= 2 and text[idx - 2] == "$":
+            return None
+    n = len(text)
+    k = idx + 1
+    while k < n and text[k] not in ("\n", "\r"):
+        k += 1
+    return k
+
+
 def _extract_unquoted_subshells(command: str) -> list[str]:
     """Extrai corpos de $(...) e backticks fora de aspas simples."""
     subs: list[str] = []
@@ -59,6 +79,11 @@ def _extract_unquoted_subshells(command: str) -> list[str]:
             i += 1
             continue
         if not in_single:
+            if not in_double:
+                comment_end = _skip_shell_comment(command, i)
+                if comment_end is not None:
+                    i = comment_end
+                    continue
             if (ch == "$" or (not in_double and ch in ("<", ">"))) and i + 1 < n and command[i + 1] == "(":
                 depth = 1
                 j = i + 2
@@ -84,6 +109,10 @@ def _extract_unquoted_subshells(command: str) -> list[str]:
                         j += 1
                         continue
                     if not sub_single and not sub_double:
+                        comment_end = _skip_shell_comment(command, j)
+                        if comment_end is not None:
+                            j = comment_end
+                            continue
                         if sch == "(":
                             depth += 1
                         elif sch == ")":
@@ -140,6 +169,10 @@ def _split_shell_segments(command: str) -> list[str]:
             i += 1
             continue
         if not in_single and not in_double:
+            comment_end = _skip_shell_comment(command, i)
+            if comment_end is not None:
+                i = comment_end
+                continue
             if ch == "(":
                 paren_depth += 1
             elif ch == ")" and paren_depth > 0:

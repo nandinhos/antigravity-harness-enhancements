@@ -53,6 +53,11 @@ class TestScopedExecutionGuard(unittest.TestCase):
             "grep -r foo / | head",
             "grep -R foo ~ 2>/dev/null",
             "echo ok && find /",
+            "echo ok # (\nfind / -type f",
+            "echo ok # '\nfind / -type f",
+            'echo ok # "\nfind / -type f',
+            'echo "$(echo ok # (\nfind / -type f)"',
+            "( echo ok # (\nfind / -type f )",
         )
         for cmd in blocked:
             with self.subTest(blocked=cmd):
@@ -68,6 +73,9 @@ class TestScopedExecutionGuard(unittest.TestCase):
             "grep -r -nA 1 / src",
             "grep -R pattern ./tests",
             "echo 'find /' && ls src/",
+            'grep -rn "#" src/',
+            "echo foo#bar && ls src/",
+            "echo ${#HOME} # find /\nls src/",
         )
         for cmd in allowed:
             with self.subTest(allowed=cmd):

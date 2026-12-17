@@ -61,6 +61,13 @@ class TestScopedExecutionGuard(unittest.TestCase):
             "echo foo}#bar; find / -type f",
             "echo foo{#bar; find / -type f",
             "( # )\nfind / -type f )",
+            "echo foo\\ #bar; find / -type f",
+            "echo foo\\;#bar; find / -type f",
+            "echo foo\\\\ #bar\nfind / -type f",
+            "echo foo\\\n#bar; find / -type f",
+            "echo foo \\\n# (\nfind / -type f",
+            "echo $(true)#bar; find / -type f",
+            "(echo ok)# (\nfind / -type f",
         )
         for cmd in blocked:
             with self.subTest(blocked=cmd):
@@ -79,6 +86,8 @@ class TestScopedExecutionGuard(unittest.TestCase):
             'grep -rn "#" src/',
             "echo foo#bar && ls src/",
             "echo ${#HOME} # find /\nls src/",
+            "echo foo\\ #bar && ls src/",
+            "echo foo\\\\ # find /\nls src/",
         )
         for cmd in allowed:
             with self.subTest(allowed=cmd):

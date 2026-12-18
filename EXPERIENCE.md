@@ -12,7 +12,7 @@ Registro canônico de hipóteses, evidências empíricas (`OBSERVED`), decisões
 | :--- | :--- | :--- | :--- | :--- |
 | **OPT-002** | `guardrails` / `execution environment` | `UNKNOWN (não registrado no CHANGELOG)` | `PROMOVIDO` | 2026-11-08 (`v3.0.0`) |
 | **OPT-003** | `guardrails` / `tool use` | `UNKNOWN (não registrado no CHANGELOG)` | `PROMOVIDO` *(evoluído por HOOK-OPT-03)* | 2026-11-08 (`v3.0.0`) |
-| **OPT-005** | `UNKNOWN` | `UNKNOWN (não registrado no CHANGELOG)` | `UNKNOWN (sem registro literal de ID)` | 2026-11-08 (`v3.0.0`) |
+| **OPT-005** | `UNKNOWN` | `UNKNOWN (não registrado no CHANGELOG)` | `ARQUIVADO (SEM REGISTRO)` | 2026-12-18 (`W4-02`) |
 | **HOOK-OPT-03** | `guardrails` / `tool use` | `UNKNOWN (não registrado no CHANGELOG)` | `PROMOVIDO` | 2026-11-14 (`v3.5.0`) |
 | **RULE-OPT-01** | `system prompt` / `rules` | `UNKNOWN (não registrado no CHANGELOG)` | `PROMOVIDO` | 2026-11-14 (`v3.4.0`) |
 | **RULE-OPT-02** | `system prompt` / `rules` | `Antigravity App v2.39.0 / CLI v1.5.16` | `PROMOVIDO` | 2026-12-10 (`RADAR-01`) |
@@ -57,7 +57,7 @@ Registro canônico de hipóteses, evidências empíricas (`OBSERVED`), decisões
   - Fatos históricos próximos documentados na mesma janela (`v2.0.0`–`v3.0.0`) **sem** etiqueta `OPT-005` explícita:
     1. **Compressão de terminal via `rtk`** (`CHANGELOG.md` `[3.0.0]`, `README.md`, `telemetry_benchmark_report.json`): redução de `8.235` para `3.619` bytes (`-56,1%`) e de `127` para `31` linhas (`-75,6%`).
     2. **Descontinuação do proxy Headroom** (`HARNESS_DOCUMENTATION.md`, linha 29): *"Headroom removido. O proxy CCR do Headroom só atende clientes Anthropic/OpenAI (não há rota Gemini) e foi descontinuado nesta metodologia."*
-- **Status:** `UNKNOWN (requer confirmação de mapeamento histórico)` — não inferir vínculo entre `OPT-005` e RTK/Headroom sem evidência explícita.
+- **Status:** `ARQUIVADO (SEM REGISTRO)` — não inferir vínculo entre `OPT-005` e RTK/Headroom sem evidência explícita.
 - **Gatilho de revisão:** Verificar registro original do backlog que originou `OPT-005` e preencher hipótese, componente e evidência vinculados ao Probe.
 
 ### `HOOK-OPT-03` — Elo 3 Reescrita Determinística `overwrite`

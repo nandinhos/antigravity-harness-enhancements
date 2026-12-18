@@ -90,32 +90,68 @@ EOF
     echo "  ✓ graphify-mcp wrapper configurado"
 fi
 
-# 3.2 Registro Canônico de MCP Servers em ~/.gemini/config/mcp_config.json
-echo "⚙️  Sincronizando servidores MCP em ~/.gemini/config/mcp_config.json..."
-mkdir -p "$HOME/.gemini/config"
+# 3.2 Registro Canônico de MCP Servers em ~/.gemini/config/mcp_config.json e ~/.gemini/antigravity/mcp_config.json
+echo "⚙️  Sincronizando servidores MCP (config/ e antigravity/) com backup e chmod 0600..."
+mkdir -p "$HOME/.gemini/config" "$HOME/.gemini/antigravity"
 python3 - << 'PYEOF'
-import json, os
-mcp_file = os.path.expanduser("~/.gemini/config/mcp_config.json")
-data = {"mcpServers": {}}
-if os.path.exists(mcp_file):
+import json, os, shutil, sys, time
+
+targets = [
+    os.path.expanduser("~/.gemini/config/mcp_config.json"),
+    os.path.expanduser("~/.gemini/antigravity/mcp_config.json"),
+]
+required_servers = {
+    "context-mode": {"command": os.path.expanduser("~/.gemini/antigravity/bin/context-mode")},
+    "graphify": {"command": os.path.expanduser("~/.gemini/antigravity/bin/graphify-mcp")},
+}
+backup_dir = os.path.expanduser("~/.gemini/config/.backups/mcp")
+ts = time.strftime("%Y%m%d%H%M%S")
+
+for mcp_file in targets:
+    data = {"mcpServers": {}}
+    if os.path.exists(mcp_file):
+        try:
+            with open(mcp_file, "r", encoding="utf-8") as f:
+                loaded = json.load(f)
+            if not isinstance(loaded, dict):
+                raise ValueError("raiz deve ser objeto JSON")
+            data = loaded
+        except Exception as exc:
+            print(f"  ✖ ERRO: {mcp_file} possui JSON inválido ({exc}). Abortando sem sobrescrever.", file=sys.stderr)
+            sys.exit(1)
+
+    servers = data.setdefault("mcpServers", {})
+    if not isinstance(servers, dict):
+        print(f"  ✖ ERRO: campo 'mcpServers' inválido em {mcp_file}. Abortando.", file=sys.stderr)
+        sys.exit(1)
+
+    # Preserva servidores extras já configurados; sincroniza apenas obrigatórios
+    for name, cfg in required_servers.items():
+        if name not in servers or not isinstance(servers.get(name), dict) or servers[name].get("command") != cfg["command"]:
+            servers[name] = cfg
+
+    rendered = json.dumps(data, indent=2, ensure_ascii=False)
+    if os.path.exists(mcp_file):
+        os.makedirs(backup_dir, mode=0o700, exist_ok=True)
+        os.chmod(backup_dir, 0o700)
+        tag = "config" if "/.gemini/config/" in mcp_file else "antigravity"
+        bak_path = os.path.join(backup_dir, f"mcp_config.{tag}.bak-{ts}")
+        shutil.copy2(mcp_file, bak_path)
+        os.chmod(bak_path, 0o600)
+
+    tmp_file = f"{mcp_file}.tmp.{os.getpid()}"
+    fd = os.open(tmp_file, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
     try:
-        with open(mcp_file, "r", encoding="utf-8") as f:
-            data = json.load(f)
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            f.write(rendered)
+        os.chmod(tmp_file, 0o600)
+        os.replace(tmp_file, mcp_file)
     except Exception:
-        pass
-
-servers = data.setdefault("mcpServers", {})
-servers["context-mode"] = {
-    "command": os.path.expanduser("~/.gemini/antigravity/bin/context-mode")
-}
-servers["graphify"] = {
-    "command": os.path.expanduser("~/.gemini/antigravity/bin/graphify-mcp")
-}
-
-with open(mcp_file, "w", encoding="utf-8") as f:
-    json.dump(data, f, indent=2, ensure_ascii=False)
-os.chmod(mcp_file, 0o600)
-print("  ✓ mcp_config.json atualizado com context-mode e graphify (0600)")
+        if os.path.exists(tmp_file):
+            os.unlink(tmp_file)
+        raise
+    os.chmod(mcp_file, 0o600)
+    print(f"  ✓ {mcp_file} sincronizado com context-mode e graphify (0600)")
 PYEOF
 
 # 4. Clonar / Atualizar Skills Públicas
@@ -281,10 +317,12 @@ if [ -d "$SCRIPT_DIR/rules" ]; then
 fi
 
 # 7.1 Sincronizar hooks.json com Unified Guardrails Dispatcher consolidado
-if [ -f "$HOME/.gemini/config/mcp_config.json" ]; then
-    chmod 600 "$HOME/.gemini/config/mcp_config.json"
-    echo "  ✓ permissão 0600 garantida em ~/.gemini/config/mcp_config.json"
-fi
+for _mcp_target in "$HOME/.gemini/config/mcp_config.json" "$HOME/.gemini/antigravity/mcp_config.json"; do
+    if [ -f "$_mcp_target" ]; then
+        chmod 600 "$_mcp_target"
+        echo "  ✓ permissão 0600 garantida em $_mcp_target"
+    fi
+done
 echo "⚙️  Configurando ~/.gemini/config/hooks.json..."
 python3 - << 'PYEOF'
 import json, os
@@ -322,6 +360,7 @@ new_hooks["unified-guardrails-dispatcher"] = {
 
 # Desativa entradas legadas/redundantes no hooks.json global preservando integridade do plugin CEH
 for legacy_key in (
+    "ceh-unified-dispatcher",
     "destructive-command-guardrail",
     "sail-container-guard",
     "scoped-execution-guard",

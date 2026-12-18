@@ -24,7 +24,7 @@ SAFE_NATIVE_ALLOWLIST = [
     # Git leitura delimitada: status, branch, tags, remotes, hash, refs, diff com flags enxutas, log limitado
     rf"^git\s+{_GIT_C_PREFIX}(status|branch|tag|remote|rev-parse|for-each-ref|ls-tree|worktree|diff\s+--stat|diff\s+--check|diff-tree\s+--stat)\b",
     rf"^git\s+{_GIT_C_PREFIX}diff\s+(?:[^;|&]*\s)?--(stat|check|numstat|shortstat|name-only|name-status)\b",
-    rf"^git\s+{_GIT_C_PREFIX}log\b.*(-n\s*\d+|--oneline|-\d+)\b",
+    rf"^git\s+{_GIT_C_PREFIX}log\b.*(?:^|\s)(?:-n\s*\d+|--max-count(?:=\d+|\s+\d+)|-\d+)\b",
     rf"^git\s+{_GIT_C_PREFIX}rev-list\b.*(-n\s*\d+|--count)\b",
     rf"^git\s+{_GIT_C_PREFIX}show\s+--stat\b",
     # Git mutação e sincronização (saída curta / estado)
@@ -46,10 +46,8 @@ SAFE_NATIVE_ALLOWLIST = [
     r"^(pwd|whoami|date|uname|id|true)\b(?:\s+-[a-zA-Z0-9]+)*\s*$",
     r"^(?:du\s+-sh|df\s+-h)\b(?:\s+[^\s;|&><`]+)*$",
     r"^(which|echo|head|tail|wc|stat|mkdir|cp|mv|chmod|diff)\b(?:\s+.*)?$",
-    r"^ls\b(?![^|]*\s-[a-zA-Z]*R)(?:\s+.*)?$",
+    r"^ls\b(?![^|]*\s(?:-[a-zA-Z]*R|--recursive\b))(?:\s+.*)?$",
     r"^cat\s+(?:-[a-zA-Z]+\s+)*[^\s]+$",
-    # Pipelines com delimitador explícito no final
-    r".*\|\s*(head|tail|wc|grep)\b.*",
 ]
 
 _PIPE_BOUND_TAIL_RE = re.compile(r"^(?:head|tail|wc|grep)\b")
@@ -104,14 +102,21 @@ ENV_ASSIGN_PREFIX_RE = re.compile(
 )
 
 
-_SEARCH_VALUE_FLAGS = frozenset({
+_RG_VALUE_FLAGS = frozenset({
     "-e", "--regexp", "-f", "--file", "-g", "--glob", "--iglob",
     "-A", "--after-context", "-B", "--before-context", "-C", "--context",
     "-t", "--type", "-T", "--type-not", "-M", "--max-columns",
     "-r", "--replace", "-E", "--encoding", "--label", "--exclude", "--exclude-dir", "--include",
     "--color", "--sort", "--sortr", "--ignore-file", "--pre", "-j", "--threads",
 })
-_SEARCH_SHORT_VALUE_CHARS = frozenset("efgABCTtMjrE")
+_RG_SHORT_VALUE_CHARS = frozenset("efgABCTtMjrE")
+
+_GREP_VALUE_FLAGS = frozenset({
+    "-e", "--regexp", "-f", "--file",
+    "-A", "--after-context", "-B", "--before-context", "-C", "--context",
+    "--label", "--exclude", "--exclude-dir", "--include",
+})
+_GREP_SHORT_VALUE_CHARS = frozenset("efABC")
 
 _UV_RUN_VALUE_FLAGS = frozenset({
     "--extra", "--with", "--with-editable", "--python", "-p",
@@ -192,12 +197,14 @@ def _is_bounded_search(cmd_clean: str) -> bool:
         return False
     if not tokens or tokens[0] not in ("rg", "grep"):
         return False
+    value_flags = _RG_VALUE_FLAGS if tokens[0] == "rg" else _GREP_VALUE_FLAGS
+    short_value_chars = _RG_SHORT_VALUE_CHARS if tokens[0] == "rg" else _GREP_SHORT_VALUE_CHARS
     i = 1
     while i < len(tokens):
         tok = tokens[i]
         if tok == "--":
             break
-        if tok in _SEARCH_VALUE_FLAGS:
+        if tok in value_flags:
             i += 2
             continue
         if tok in ("--files-with-matches", "--count"):
@@ -211,7 +218,7 @@ def _is_bounded_search(cmd_clean: str) -> bool:
             idx = 0
             while idx < len(short):
                 ch = short[idx]
-                if ch in _SEARCH_SHORT_VALUE_CHARS:
+                if ch in short_value_chars:
                     if idx + 1 == len(short):
                         i += 1
                     break
@@ -293,6 +300,8 @@ def _has_forbidden_shell_syntax(cmd: str, allow_pipe: bool = False) -> bool:
                 return True
         elif quote is None:
             if ch in forbidden_unquoted:
+                return True
+            if allow_pipe and ch == "|" and i + 1 < n and cmd[i + 1] == "|":
                 return True
             if ch == "$" and i + 1 < n and cmd[i + 1] == "(":
                 return True
@@ -414,7 +423,7 @@ def compute_deterministic_overwrite(
         return f"{prefix}rtk {base_cmd}", "[ELO3-OVERWRITE-RTK]"
 
     # OVW-RTK: linters suportados pelo RTK (já filtrados quanto a flags de mutação no Ponto 1)
-    if rtk_available and re.match(r"^(?:ruff\s+check|golangci-lint)(?:\s|$)", base_cmd):
+    if rtk_available and re.match(r"^(?:ruff\s+check|golangci-lint\s+run)(?:\s|$)", base_cmd):
         return f"{prefix}rtk {base_cmd}", "[ELO3-OVERWRITE-RTK]"
 
     # OVW-RTK / OVW-BOUND: leitura de árvore/diretórios sem limite explícito

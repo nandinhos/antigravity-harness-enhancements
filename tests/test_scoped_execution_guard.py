@@ -68,6 +68,13 @@ class TestScopedExecutionGuard(unittest.TestCase):
             "echo foo \\\n# (\nfind / -type f",
             "echo $(true)#bar; find / -type f",
             "(echo ok)# (\nfind / -type f",
+            "find /./ -name x",
+            "find /tmp/.. -name x",
+            "find /home/user/.. -name x",
+            "(echo a; find /) 2>/dev/null",
+            "grep -rCe pat /",
+            "grep -d recurse pat /",
+            "grep --dereference-recursive pat /",
         )
         for cmd in blocked:
             with self.subTest(blocked=cmd):
@@ -88,6 +95,8 @@ class TestScopedExecutionGuard(unittest.TestCase):
             "echo ${#HOME} # find /\nls src/",
             "echo foo\\ #bar && ls src/",
             "echo foo\\\\ # find /\nls src/",
+            "grep -e -r pat src/",
+            "grep -- -r /",
         )
         for cmd in allowed:
             with self.subTest(allowed=cmd):

@@ -125,13 +125,28 @@ for mcp_file in targets:
         print(f"  ✖ ERRO: campo 'mcpServers' inválido em {mcp_file}. Abortando.", file=sys.stderr)
         sys.exit(1)
 
-    # Preserva servidores extras já configurados; sincroniza apenas obrigatórios
+    # Preserva servidores extras e chaves extras já configurados; sincroniza apenas o command obrigatório
     for name, cfg in required_servers.items():
-        if name not in servers or not isinstance(servers.get(name), dict) or servers[name].get("command") != cfg["command"]:
-            servers[name] = cfg
+        existing = servers.get(name)
+        if not isinstance(existing, dict):
+            servers[name] = dict(cfg)
+        elif existing.get("command") != cfg["command"]:
+            merged = dict(existing)
+            merged["command"] = cfg["command"]
+            servers[name] = merged
 
     rendered = json.dumps(data, indent=2, ensure_ascii=False)
+    existing_raw = None
     if os.path.exists(mcp_file):
+        with open(mcp_file, "r", encoding="utf-8") as f:
+            existing_raw = f.read()
+
+    if existing_raw == rendered:
+        os.chmod(mcp_file, 0o600)
+        print(f"  ✓ {mcp_file} já sincronizado (0600, sem alterações)")
+        continue
+
+    if existing_raw is not None:
         os.makedirs(backup_dir, mode=0o700, exist_ok=True)
         os.chmod(backup_dir, 0o700)
         tag = "config" if "/.gemini/config/" in mcp_file else "antigravity"
@@ -273,6 +288,7 @@ _install_with_backup() {
     echo "  ✓ $label instalado"
 }
 
+_install_with_backup "$SCRIPT_DIR/hooks/shell_parse_utils.py" "$HOME/.gemini/config/hooks/shell_parse_utils.py" "shell_parse_utils.py"
 _install_with_backup "$SCRIPT_DIR/hooks/hooks_dispatcher.py" "$HOME/.gemini/config/hooks/hooks_dispatcher.py" "hooks_dispatcher.py"
 _install_with_backup "$SCRIPT_DIR/hooks/context_mode_advisory_router.py" "$HOME/.gemini/config/hooks/context_mode_advisory_router.py" "context_mode_advisory_router.py"
 _install_with_backup "$SCRIPT_DIR/hooks/scoped_execution_guard.py" "$HOME/.gemini/config/hooks/scoped_execution_guard.py" "scoped_execution_guard.py"
@@ -317,12 +333,6 @@ if [ -d "$SCRIPT_DIR/rules" ]; then
 fi
 
 # 7.1 Sincronizar hooks.json com Unified Guardrails Dispatcher consolidado
-for _mcp_target in "$HOME/.gemini/config/mcp_config.json" "$HOME/.gemini/antigravity/mcp_config.json"; do
-    if [ -f "$_mcp_target" ]; then
-        chmod 600 "$_mcp_target"
-        echo "  ✓ permissão 0600 garantida em $_mcp_target"
-    fi
-done
 echo "⚙️  Configurando ~/.gemini/config/hooks.json..."
 python3 - << 'PYEOF'
 import json, os

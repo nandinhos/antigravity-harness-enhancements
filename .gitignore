@@ -7,3 +7,4 @@ __pycache__/
 context-mode/
 stats-pid-*.json
 *.egg-info/
+.ceh/

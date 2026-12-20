@@ -827,6 +827,28 @@ class TestHooksDispatcherContract(unittest.TestCase):
                 empty_ws_conf = hd.validate_path_confinement([hooks_target], None, [])
                 self.assertIsNotNone(empty_ws_conf)
 
+                # Regressões F1-05, F1-06, F1-10, F1-11, F1-13
+                for rm_f1_block in (
+                    "command -p rm -r -f /etc",
+                    "timeout 10 rm -r -f /etc",
+                    "nice -n 10 rm --recursive .git",
+                    "$(echo $(rm -r -f /etc))",
+                    'bash -c "rm -r -f /etc && echo ok"',
+                ):
+                    with self.subTest(rm_f1_block=rm_f1_block):
+                        self.assertIsNotNone(hd._check_destructive_rm(rm_f1_block), f"Deveria bloquear: {rm_f1_block}")
+                for rm_f1_allow in (
+                    "echo '$(rm -rf /)'",
+                    "# rm -rf /",
+                ):
+                    with self.subTest(rm_f1_allow=rm_f1_allow):
+                        self.assertIsNone(hd._check_destructive_rm(rm_f1_allow), f"Não deveria bloquear: {rm_f1_allow}")
+                deno_nested = 'new Deno.Command("rm", { env: { A: "1" }, args: ["-r", "-f", "/etc"] })'
+                self.assertEqual(hd.inspect_javascript_code(deno_nested)[0], "DENY")
+                self.assertEqual(hd.inspect_javascript_code("// rm -rf /\nconst ok = 1;")[0], "ALLOW")
+                self.assertNotIn("install.sh", hooks_target_msg := hd.validate_path_confinement([hooks_target], str(ws), [str(ws)]) or "")
+                self.assertIn("bootstrap-workstation.sh", hooks_target_msg)
+
                 # 2d. Telemetria: rule_tag com ponto e call_mcp_tool desembrulhado
                 with mock.patch.dict(os.environ, {"ANTIGRAVITY_TERMINAL": "p0-tel"}):
                     mcp_raw = json.dumps({

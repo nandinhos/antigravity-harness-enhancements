@@ -26,6 +26,17 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Dict, Any, Optional, Tuple, List, Set
 
+_HOOKS_DIR = os.path.dirname(os.path.abspath(__file__))
+if _HOOKS_DIR not in sys.path:
+    sys.path.insert(0, _HOOKS_DIR)
+
+from shell_parse_utils import (
+    TRANSPARENT_WRAPPERS as _TRANSPARENT_WRAPPERS,
+    WRAPPER_VAL_FLAGS_BY_CMD as _WRAPPER_VAL_FLAGS_BY_CMD,
+    extract_unquoted_subshells as _extract_unquoted_subshells,
+    split_shell_segments as _split_shell_segments,
+)
+
 _MODULE_LOAD_START = time.perf_counter()
 
 # Constantes de Versão e Governança
@@ -194,8 +205,6 @@ HARD_BLOCK_PATTERNS = [
 
 
 _CRITICAL_RM_PREFIXES = ("/etc", "/root", "/boot", "/sys", "/proc", "/bin", "/sbin", "/usr")
-_TRANSPARENT_WRAPPERS = frozenset({"sudo", "env", "nohup", "time", "command", "exec"})
-_WRAPPER_VALUE_FLAGS = frozenset({"-u", "-g", "-C", "-h", "-p", "-D", "-r", "-t", "-U", "--user", "--group", "--chdir"})
 
 
 def _check_destructive_rm_tokens(tokens: List[str]) -> Optional[str]:
@@ -208,12 +217,15 @@ def _check_destructive_rm_tokens(tokens: List[str]) -> Optional[str]:
         tok = tokens[idx]
         base = os.path.basename(tok).lower()
         if base in _TRANSPARENT_WRAPPERS:
+            val_flags = _WRAPPER_VAL_FLAGS_BY_CMD.get(base, frozenset())
             idx += 1
             while idx < len(tokens) and tokens[idx].startswith("-"):
                 flag = tokens[idx]
                 idx += 1
-                if flag in _WRAPPER_VALUE_FLAGS and idx < len(tokens):
+                if flag in val_flags and idx < len(tokens):
                     idx += 1
+            if base == "timeout" and idx < len(tokens):
+                idx += 1
             continue
         if not tok.startswith("-") and "=" in tok:
             idx += 1
@@ -267,13 +279,13 @@ def _check_destructive_rm(cmd_or_argv: Any) -> Optional[str]:
     cmd_str = str(cmd_or_argv or "").strip()
     if not cmd_str or "rm" not in cmd_str.lower():
         return None
-    for sub in re.findall(r"\$\(([^)]+)\)|`([^`]+)`", cmd_str):
-        inner = (sub[0] or sub[1]).strip()
-        if inner:
-            err_sub = _check_destructive_rm(inner)
+    for inner in _extract_unquoted_subshells(cmd_str):
+        inner_clean = inner.strip()
+        if inner_clean:
+            err_sub = _check_destructive_rm(inner_clean)
             if err_sub:
                 return err_sub
-    for seg in re.split(r"(?:&&|\|\||;|\||&|\r?\n)", cmd_str):
+    for seg in _split_shell_segments(cmd_str):
         seg_clean = seg.strip()
         if not seg_clean:
             continue
@@ -731,7 +743,87 @@ _JS_PROC_CALL_RE = re.compile(
 )
 _JS_MEMBER_EXEC_RE = re.compile(r"\b([A-Za-z_$][\w$]*)\.exec\s*\(\s*" + _JS_STR_OR_ARG_PAT)
 _JS_BUN_SPAWN_ARR_RE = re.compile(r"\bBun\.(?:spawnSync|spawn)\s*\(\s*(\[)")
-_JS_DENO_CMD_ARGS_RE = re.compile(r"\bDeno\.Command\s*\(\s*" + _JS_STR_OR_ARG_PAT + r"\s*,\s*\{[^}]*?\bargs\s*:\s*(\[)")
+_JS_DENO_CMD_HEAD_RE = re.compile(r"\bDeno\.Command\s*\(\s*" + _JS_STR_OR_ARG_PAT + r"\s*,\s*\{")
+
+
+def _strip_js_comments(code_str: str) -> str:
+    """Remove comentários JS // e /* */ fora de strings literais para reduzir falsos positivos."""
+    out: List[str] = []
+    i, n = 0, len(code_str)
+    quote: Optional[str] = None
+    escaped = False
+    while i < n:
+        ch = code_str[i]
+        if quote is not None:
+            out.append(ch)
+            if escaped:
+                escaped = False
+            elif ch == "\\":
+                escaped = True
+            elif ch == quote:
+                quote = None
+            i += 1
+            continue
+        if ch in ("'", '"', "`"):
+            quote = ch
+            out.append(ch)
+            i += 1
+            continue
+        if ch == "/" and i + 1 < n and code_str[i + 1] == "/":
+            i += 2
+            while i < n and code_str[i] != "\n":
+                i += 1
+            continue
+        if ch == "/" and i + 1 < n and code_str[i + 1] == "*":
+            i += 2
+            while i + 1 < n and not (code_str[i] == "*" and code_str[i + 1] == "/"):
+                if code_str[i] == "\n":
+                    out.append("\n")
+                i += 1
+            i += 2
+            continue
+        out.append(ch)
+        i += 1
+    return "".join(out)
+
+
+def _iter_deno_cmd_args(code_str: str) -> List[Tuple[str, str]]:
+    """Extrai (exe_expr, slice_from_args_bracket) de Deno.Command(..., { ... args: [...] }) com chaves balanceadas."""
+    results: List[Tuple[str, str]] = []
+    for m in _JS_DENO_CMD_HEAD_RE.finditer(code_str):
+        exe_expr = m.group(1).strip()
+        brace_start = m.end() - 1
+        depth = 1
+        j = brace_start + 1
+        n = len(code_str)
+        quote: Optional[str] = None
+        escaped = False
+        while j < n and depth > 0:
+            ch = code_str[j]
+            if quote is not None:
+                if escaped:
+                    escaped = False
+                elif ch == "\\":
+                    escaped = True
+                elif ch == quote:
+                    quote = None
+                j += 1
+                continue
+            if ch in ("'", '"', "`"):
+                quote = ch
+                j += 1
+                continue
+            if ch == "{":
+                depth += 1
+            elif ch == "}":
+                depth -= 1
+            elif depth == 1 and (j == brace_start + 1 or not (code_str[j - 1].isalnum() or code_str[j - 1] in ("_", "$"))):
+                am = re.match(r"args\s*:\s*(\[)", code_str[j:])
+                if am:
+                    results.append((exe_expr, code_str[j + am.start(1):]))
+                    break
+            j += 1
+    return results
 _JS_FS_DELETE_RE = re.compile(
     r"\b(?:Deno\.(?:removeSync|remove)|rmSync|rmdirSync|unlinkSync|rm|rmdir|unlink)\s*\(\s*"
     + _JS_STR_OR_ARG_PAT
@@ -822,11 +914,11 @@ def inspect_javascript_code(code_str: str) -> Tuple[str, Optional[str]]:
         return "UNINSPECTABLE", "Uso de eval/Function dinâmica em JavaScript sem sandbox."
 
     # 2. Todas as invocações de execução de processos (child_process, Deno.Command e Bun.spawn)
-    for m in _JS_DENO_CMD_ARGS_RE.finditer(code_str):
-        exe_lit, err_r = _extract_js_static_literal(m.group(1).strip())
+    for exe_expr, args_slice in _iter_deno_cmd_args(code_str):
+        exe_lit, err_r = _extract_js_static_literal(exe_expr)
         if exe_lit is None:
             return "UNINSPECTABLE", f"Deno.Command com executável dinâmico ({err_r})."
-        decoded_parts, arr_err = _parse_js_static_array_args(code_str[m.start(2):])
+        decoded_parts, arr_err = _parse_js_static_array_args(args_slice)
         if arr_err is not None or decoded_parts is None:
             return "UNINSPECTABLE", arr_err or "Deno.Command com args dinâmicos."
         argv_parts = [exe_lit] + decoded_parts
@@ -969,8 +1061,8 @@ def inspect_javascript_code(code_str: str) -> Tuple[str, Optional[str]]:
                 if hit_dst:
                     return hit_dst
 
-    # Defesa em profundidade: checar padrões brutos catastróficos e varreduras no código JS
-    raw_err = check_raw_destructive_patterns(code_str)
+    # Defesa em profundidade: checar padrões brutos catastróficos e varreduras no código JS (sem comentários)
+    raw_err = check_raw_destructive_patterns(_strip_js_comments(code_str))
     if raw_err:
         return "DENY", raw_err
 
@@ -1284,7 +1376,7 @@ def validate_path_confinement(paths: List[str], cwd: Optional[str], workspace_pa
 
             # Bloqueio explícito de escrita direta em hooks/plugins/rules/configs instalados do runtime (D5)
             if any(resolved == pr or pr in resolved.parents for pr in protected_runtime_roots):
-                return f"[CEH RUNTIME PROTECTION] ⛔ Escrita direta em runtime protegido ({resolved_str}) bloqueada. Use install.sh ou bootstrap-workstation.sh."
+                return f"[CEH RUNTIME PROTECTION] ⛔ Escrita direta em runtime protegido ({resolved_str}) bloqueada. Use bootstrap-workstation.sh."
 
             # Bloqueio de diretórios de sistema críticos por caminho canônico (nunca startswith de string)
             if any(resolved == sr or sr in resolved.parents for sr in system_roots):

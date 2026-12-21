@@ -219,3 +219,6 @@
 {"ts": "2026-12-19T05:24:14Z", "terminal": "fernando-casa", "tool": "memory_create", "decision": "allow", "latency_ms": 1.88, "rule": null, "stage": "passthrough"}
 {"ts": "2026-12-19T05:24:23Z", "terminal": "fernando-casa", "tool": "memory_create", "decision": "allow", "latency_ms": 1.7, "rule": null, "stage": "passthrough"}
 {"ts": "2026-12-19T05:24:29Z", "terminal": "fernando-casa", "tool": "memory_create", "decision": "allow", "latency_ms": 1.78, "rule": null, "stage": "passthrough"}
+{"ts": "2026-12-19T05:25:30Z", "terminal": "fernando-casa", "tool": "run_command", "decision": "allow", "latency_ms": 21.12, "rule": null, "stage": "elo3_1"}
+{"ts": "2026-12-19T05:26:35Z", "terminal": "fernando-casa", "tool": "run_command", "decision": "allow", "latency_ms": 18.3, "rule": null, "stage": "elo3_1"}
+{"ts": "2026-12-19T05:27:25Z", "terminal": "fernando-casa", "tool": "run_command", "decision": "allow", "latency_ms": 19.11, "rule": null, "stage": "elo3_1"}

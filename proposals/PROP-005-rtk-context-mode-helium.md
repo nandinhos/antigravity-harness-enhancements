@@ -36,6 +36,11 @@
 - **Rollback:** Nenhuma alteração de runtime foi aplicada; reverter esta proposta consiste apenas em remover/arquivar o documento e manter `W5-HELIUM-01` em `EXPERIENCE.md` em `< 1 min`.
 - **Gatilho de revisão:** conclusão da bateria E2E em `benchmark-antigravity/benchmarks/models/report.md`, atualização do `agy` para nova versão de modelo da família `gemini-helium-*` ou `gemini-4-hydrogen-*`, ou mudança nativa no schema `overwrite` de hooks `PreToolUse`.
 
-## 5. Decisão Pós-Probe *(preencher após execução)*
-- **Resultado:** `ADIADO` *(aguarda execução E2E real sob `gemini-helium-high`)* | **Evidência:** `antigravity_world/reports/wave5-helium-det/` *(determinística, referenciada para coleta)* e `benchmark-antigravity/benchmarks/models/report.md` *(E2E pendente — não fabricar resultado)*.
-- **Registro obrigatório:** migrado para `EXPERIENCE.md` (`W5-HELIUM-01`) em `2026-12-21`.
+## 5. Decisão Pós-Probe *(preenchido após execução)*
+- **Resultado:** `PROMOVIDO` *(promovido em `2026-12-21` — `OPT-003` e `HOOK-OPT-03` mantidos ativos sem alteração de runtime)* | **Evidência (`OBSERVED`):**
+  - **Camada 1 (Determinística):** `antigravity_world/reports/wave5-helium-det/report.md` (`3/5` matches contra o Core isolado; `CMD-04` e `CMD-05` = `allow` sem `hooks_dispatcher.py`, comportamento esperado) e `uv run pytest -q` (`exit code 0`).
+  - **Camada 2 (E2E `gemini-helium-high` vs `gemini-4-hydrogen-high`, `n=6` cada):** `benchmark-antigravity/benchmarks/wave5-helium-e2e/summary.md` (`6/6` sessões concluídas, `output_tokens` `-8,1%`, `thinking_tokens` `-7,8%`, `total_tokens` `-5,1%`, `wall_ms_median` `-5,3%`, `hooks.json` global intacto).
+  - **Camada 2 (C2 A/B Controlado — workload curto, `n=5` por braço):** `benchmark-antigravity/benchmarks/wave5-helium-e2e/c2-ab-runs5/probe-e2e-20261221T051224Z-d3a7d33b/` (`10/10` concluídas, overhead mediano `+178,81 ms` / `+1,7%`, `total_tokens` `-0,4%`).
+  - **Camada 2 (C2 A/B Bundle completo — workload verboso, `n=3` por braço):** `antigravity_world/reports/wave5-c2-verbose-bundle/probe-e2e-20261221T055226Z-bfe86cc7/` (`EXPLORATORY — PARTIALLY_VALIDATED`, `6/6` concluídas, `failed=0`, `global_hooks_intact=true`): `wall_ms_mean` `28.539,36` → **`18.061,34 ms` (`-36,7%`)**, `wall_ms_median` `28.349,89` → **`19.293,79 ms` (`-31,9%`)**, `input_tokens` `73.938,7` → **`19.903,3` (`-73,1%`)**, `output_tokens` `4.565,0` → **`3.537,0` (`-22,5%`)**, `thinking_tokens` `2.733,0` → **`2.609,0` (`-4,5%`)**, `total_tokens` `78.503,7` → **`23.440,3` (`-70,1%`)**.
+- **Nota metodológica:** a bateria verbosa C2 usou `--runs 3` (`EXPLORATORY — PARTIALLY_VALIDATED`); caso haja mudança futura no modelo ou no schema `overwrite` de `PreToolUse`, repetir com `runs >= 5`.
+- **Registro obrigatório:** promovido em `EXPERIENCE.md` (`W5-HELIUM-01`) em `2026-12-21`.

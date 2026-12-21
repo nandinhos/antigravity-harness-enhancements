@@ -418,3 +418,4 @@
 {"ts": "2026-12-17T20:39:24Z", "terminal": "fernando-trabalho", "tool": "run_command", "decision": "allow", "latency_ms": 83.51, "rule": null, "stage": "elo3_3"}
 {"ts": "2026-12-17T20:39:36Z", "terminal": "fernando-trabalho", "tool": "run_command", "decision": "allow", "latency_ms": 86.63, "rule": null, "stage": "elo3_3"}
 {"ts": "2026-12-17T20:39:36Z", "terminal": "fernando-trabalho", "tool": "run_command", "decision": "allow", "latency_ms": 85.73, "rule": null, "stage": "elo3_3"}
+{"ts": "2026-12-17T20:41:01Z", "terminal": "fernando-trabalho", "tool": "update_steps", "decision": "allow", "latency_ms": 2.07, "rule": null, "stage": "passthrough"}

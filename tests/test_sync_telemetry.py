@@ -147,6 +147,58 @@ class SyncTelemetryScriptTests(unittest.TestCase):
         remote_files = _git(remote_dir, "ls-tree", "-r", "--name-only", f"refs/heads/{TELEMETRY_BRANCH}").stdout
         self.assertIn("telemetry/runs/2026-12-15-estacao.jsonl", remote_files)
 
+    def test_merges_external_telemetry_dir_without_loss_or_duplicates(self) -> None:
+        remote_dir, _, clone_dir = self._setup_repos()
+        _git(clone_dir, "checkout", TELEMETRY_BRANCH)
+
+        existing_file = clone_dir / "telemetry" / "runs" / "2026-12-18-test.jsonl"
+        existing_file.write_text('{"ts":"2026-12-18T01:00:00Z","n":1}\n{"ts":"2026-12-18T02:00:00Z","n":2}\n', encoding="utf-8")
+        _git(clone_dir, "add", "telemetry/runs/2026-12-18-test.jsonl")
+        _git(clone_dir, "commit", "-m", "chore (telemetry): historico inicial")
+        _git(clone_dir, "push", "origin", TELEMETRY_BRANCH)
+
+        ext_dir = clone_dir.parent / "ext-telemetry"
+        ext_dir.mkdir(parents=True, exist_ok=True)
+        (ext_dir / "2026-12-18-test.jsonl").write_text(
+            '{"ts":"2026-12-18T02:00:00Z","n":2}\n{"ts":"2026-12-18T08:00:00Z","n":3}\n',
+            encoding="utf-8",
+        )
+        (ext_dir / "2026-12-21-test.jsonl").write_text('{"ts":"2026-12-21T10:00:00Z","n":1}\n', encoding="utf-8")
+        (ext_dir / "ignored.jsonl").symlink_to(ext_dir / "2026-12-21-test.jsonl")
+
+        env = {**os.environ, "CEH_TELEMETRY_DIR": str(ext_dir)}
+        proc = subprocess.run(
+            ["bash", str(clone_dir / "scripts" / "sync_telemetry.sh")],
+            capture_output=True,
+            text=True,
+            env=env,
+        )
+        self.assertEqual(proc.returncode, 0, msg=f"stdout:\n{proc.stdout}\nstderr:\n{proc.stderr}")
+
+        merged_lines = (clone_dir / "telemetry" / "runs" / "2026-12-18-test.jsonl").read_text(encoding="utf-8").splitlines()
+        self.assertEqual(
+            merged_lines,
+            [
+                '{"ts":"2026-12-18T01:00:00Z","n":1}',
+                '{"ts":"2026-12-18T02:00:00Z","n":2}',
+                '{"ts":"2026-12-18T08:00:00Z","n":3}',
+            ],
+        )
+        remote_files = _git(remote_dir, "ls-tree", "-r", "--name-only", f"refs/heads/{TELEMETRY_BRANCH}").stdout
+        self.assertIn("telemetry/runs/2026-12-21-test.jsonl", remote_files)
+        self.assertNotIn("telemetry/runs/ignored.jsonl", remote_files)
+
+        head_before = _git(clone_dir, "rev-parse", "HEAD").stdout.strip()
+        proc2 = subprocess.run(
+            ["bash", str(clone_dir / "scripts" / "sync_telemetry.sh")],
+            capture_output=True,
+            text=True,
+            env=env,
+        )
+        self.assertEqual(proc2.returncode, 0, msg=f"stdout:\n{proc2.stdout}\nstderr:\n{proc2.stderr}")
+        self.assertEqual(_git(clone_dir, "rev-parse", "HEAD").stdout.strip(), head_before)
+        self.assertIn("Nenhum log novo para commitar.", proc2.stdout)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

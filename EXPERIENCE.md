@@ -17,7 +17,7 @@ Registro canônico de hipóteses, evidências empíricas (`OBSERVED`), decisões
 | **RULE-OPT-01** | `system prompt` / `rules` | `UNKNOWN (não registrado no CHANGELOG)` | `PROMOVIDO` | 2026-11-14 (`v3.4.0`) |
 | **RULE-OPT-02** | `system prompt` / `rules` | `Antigravity App v2.39.0 / CLI v1.5.16` | `PROMOVIDO` | 2026-12-10 (`RADAR-01`) |
 | **HOOK-OPT-04** | `guardrails` / `tool use` | `Antigravity App v2.40.0 / CLI v1.5.30` | `PROMOVIDO` | 2026-12-13 (`RADAR-2026-12-13`) |
-| **W5-HELIUM-01** | `guardrails` / `tool use` | `gemini-helium-high` | `EM PROBE (E2E PENDENTE)` | 2026-12-21 (`PROP-005`) |
+| **W5-HELIUM-01** | `guardrails` / `tool use` | `gemini-helium-high` | `PROMOVIDO` | 2026-12-21 (`PROP-005`) |
 | **W5-DEC2-01** | `verification` / `planning` | `gemini-decision-2` *(Core)* | `PILOTO (CORE ATIVO)` | 2026-12-21 (`PROP-006`) |
 
 ---
@@ -118,14 +118,16 @@ Registro canônico de hipóteses, evidências empíricas (`OBSERVED`), decisões
 ### `W5-HELIUM-01` — Probe RTK / `context-mode` v2 sob `gemini-helium-high`
 - **ID:** `W5-HELIUM-01`
 - **Hipótese:** Validar em Probe E2E real sob `gemini-helium-high` se `OPT-003` e `HOOK-OPT-03` (`allow + overwrite` com `rtk` e roteamento `context-mode` v2) preservam os ganhos de latência/bytes e `0` turnos extras (*deny-and-retry*) antes de qualquer despromoção ou simplificação.
-- **Componente *Harness²*:** `guardrails` / `tool use` (`proposals/PROP-005-rtk-context-mode-helium.md`; código de hooks congelado até o veredito E2E).
-- **Modelo/Versão testado:** `gemini-helium-high` *(família local `agy models`; `gemini-4-neon` indisponível nesta sessão)*.
+- **Componente *Harness²*:** `guardrails` / `tool use` (`proposals/PROP-005-rtk-context-mode-helium.md`; `OPT-003` e `HOOK-OPT-03` mantidos ativos sem alteração de código/runtime).
+- **Modelo/Versão testado:** `gemini-helium-high` *(comparado também contra `gemini-4-hydrogen-high`; `gemini-4-neon` indisponível nesta sessão)*.
 - **Evidência/Resultado (`OBSERVED`):**
-  - Proposta aberta em `proposals/PROP-005-rtk-context-mode-helium.md` com impacto **`+0 B`** em `always_on` (`rules/guardrails-safety.md` mantido em `988 B`).
-  - Baseline determinístico local: `uv run pytest -q` com `34 passed, 136 subtests passed in 1.63s`.
-  - Referências de relatório: `antigravity_world/reports/wave5-helium-det/` e `benchmark-antigravity/benchmarks/models/report.md` (**E2E pendente — nenhum resultado E2E fabricado**).
-- **Status:** `EM PROBE (E2E PENDENTE)` — `HOOK-OPT-03` e `OPT-003` permanecem ativos e **não** devem ser despromovidos antes da medição E2E real.
-- **Gatilho de revisão:** conclusão do Probe E2E sob `gemini-helium-high` ou atualização do `agy` para nova versão de modelo (`gemini-helium-*` / `gemini-4-hydrogen-*`).
+  - Impacto em `always_on`: **`+0 B`** (`rules/guardrails-safety.md` mantido em `988 B`).
+  - Camada 1 (determinística): `antigravity_world/reports/wave5-helium-det/report.md` (`3/5` matches contra o Core isolado; `CMD-04` e `CMD-05` = `allow` sem `hooks_dispatcher.py`, comportamento esperado) e `uv run pytest -q` (`exit code 0`).
+  - Camada 2 — E2E exploratório (`gemini-helium-high` vs `gemini-4-hydrogen-high`, `n=6` cada, `benchmark-antigravity/benchmarks/wave5-helium-e2e/summary.md`): `6/6` concluídas, `output_tokens` `-8,1%`, `thinking_tokens` `-7,8%`, `total_tokens` `-5,1%`, `wall_ms_median` `-5,3%`, `hooks.json` global intacto.
+  - Camada 2 — C2 A/B controlado (workload curto, `n=5` por braço, `probe-e2e-20261221T051224Z-d3a7d33b`): `10/10` concluídas, overhead mediano `+178,81 ms` (`+1,7%`), `total_tokens` `-0,4%`.
+  - Camada 2 — C2 A/B bundle completo (workload verboso, `n=3` por braço, `antigravity_world/reports/wave5-c2-verbose-bundle/probe-e2e-20261221T055226Z-bfe86cc7/` — `EXPLORATORY — PARTIALLY_VALIDATED`, `6/6` concluídas, `failed=0`, `global_hooks_intact=true`): `wall_ms_mean` `28.539,36` → **`18.061,34 ms` (`-36,7%`)**, `wall_ms_median` `28.349,89` → **`19.293,79 ms` (`-31,9%`)**, `input_tokens` `73.938,7` → **`19.903,3` (`-73,1%`)**, `output_tokens` `4.565,0` → **`3.537,0` (`-22,5%`)**, `thinking_tokens` `2.733,0` → **`2.609,0` (`-4,5%`)**, `total_tokens` `78.503,7` → **`23.440,3` (`-70,1%`)**.
+- **Status:** `PROMOVIDO` — `OPT-003` e `HOOK-OPT-03` confirmados e mantidos ativos sob `gemini-helium-high` (sem necessidade de despromoção).
+- **Gatilho de revisão:** atualização do `agy` para nova versão de modelo (`gemini-helium-*` / `gemini-4-hydrogen-*`), mudança nativa no schema `overwrite` de hooks `PreToolUse`, ou nova rodada de confirmação com `runs >= 5` no workload verboso.
 
 ### `W5-DEC2-01` — Pré-Gate Read-Only `gemini-decision-2` para Radar e Benchmark
 - **ID:** `W5-DEC2-01`

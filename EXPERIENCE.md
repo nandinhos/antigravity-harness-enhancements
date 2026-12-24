@@ -19,6 +19,7 @@ Registro canônico de hipóteses, evidências empíricas (`OBSERVED`), decisões
 | **HOOK-OPT-04** | `guardrails` / `tool use` | `Antigravity App v2.40.0 / CLI v1.5.30` | `PROMOVIDO` | 2026-12-13 (`RADAR-2026-12-13`) |
 | **W5-HELIUM-01** | `guardrails` / `tool use` | `gemini-helium-high` | `PROMOVIDO` | 2026-12-21 (`PROP-005`) |
 | **W5-DEC2-01** | `verification` / `planning` | `gemini-decision-2` *(Core)* | `PILOTO (CORE ATIVO)` | 2026-12-21 (`PROP-006`) |
+| **W6-HELIUM-SUBAGENTS** | `subagents` / `execution environment` | `gemini-helium-high` / `agy 1.6.4` | `PARTIAL_COMPOSE` | 2026-12-24 (`PROP-007`) |
 
 ---
 
@@ -140,3 +141,23 @@ Registro canônico de hipóteses, evidências empíricas (`OBSERVED`), decisões
   - Referências de relatório: `antigravity_world/reports/wave5-helium-det/` e `benchmark-antigravity/benchmarks/models/report.md` *(calibração pendente)*.
 - **Status:** `PILOTO (CORE ATIVO)` — pré-gate na camada Radar/Benchmark ainda não implementado/ativado.
 - **Gatilho de revisão:** nova versão de `gemini-decision-2`, atualização de `ceh_decisions.py` no Core ou conclusão da recalibração de `ROUTE-03` em `benchmark-antigravity/benchmarks/models/report.md`.
+
+---
+
+## Entradas em Avaliação / Piloto (Onda 6 — 2026-12-24)
+
+### `W6-HELIUM-SUBAGENTS` — Roteamento de Subagentes CEH e Smoke Test `tools:` sob `gemini-helium-high` / `agy 1.6.4`
+- **ID:** `W6-HELIUM-SUBAGENTS`
+- **Hipótese:** Declarar `subagent: true`, `mainAgent: false`, `model` no enum oficial (`inherit | flash | pro`) e `commandExecutionPolicy: sandbox` nos subagentes com `run_command`, validando isoladamente `tools:` legados vs modernos no `agy 1.6.4`, melhora o roteamento/isolamento com `+0 B` em `always_on` e `0` *hangs*.
+- **Componente *Harness²*:** `subagents` / `execution environment` (`proposals/PROP-007-helium-subagents-orchestrator.md`; Core permaneceu congelado durante o Probe).
+- **Modelo/Versão testado:** `gemini-helium-high` / `agy 1.6.4`.
+- **Evidência/Resultado (`OBSERVED`):**
+  - Impacto em `always_on`: **`+0 B`** (`rules/*.md` = `7` arquivos / `8.549 B`, `0` regressões).
+  - Camada 1 (determinística, `USD 0,0000`): `antigravity_world/reports/wave6-helium-subagents-det/report.md` (`probe-deterministic-20261224T054919Z`) — `api.py` e `safety-gate.py` `unchanged`, matriz de comandos `3/5` (`+0`, `0` regressões).
+  - Smoke test `agy 1.6.4` (`antigravity_world/reports/wave6-helium-subagents-det/agy-1.6.4-tools-smoke.json`, todos `exit_code: 0`, `timed_out: false`):
+    - `legacy_view_file` (`probe-legacy`): `6,68s` (`6.676,1 ms`), `10.101` tokens (`WAVE6_PROBE_TOKEN OK`).
+    - `modern_read_file` (`probe-modern`): `8,27s` (`8.267,9 ms`), `10.486` tokens (`WAVE6_PROBE_TOKEN OK`).
+    - `orchestrator_settings` (`planner=gemini-neon-high`, `executor=gemini-helium-high`): `5,13s` (`5.127,9 ms`), `15.608` tokens (`ORCH_OK`).
+  - Camada 2 (E2E `fail_closed`, `--max-cost 0.50`): `antigravity_world/reports/wave6-helium-subagents-e2e/probe-e2e-20261224T054923Z-542ee3ea/report.md` — `REJECTED_BUDGET` (`PROVIDER_NO_COST_GUARANTEE`, `0/6` concluídas, `6` rejeitadas, `accumulated_observed_usd=0`, `global_hooks_intact=true`).
+- **Status:** `PARTIAL_COMPOSE` — liberar na Fase 4 apenas frontmatter de roteamento (`subagent: true`, `mainAgent: false`, `model: inherit | flash | pro`, `commandExecutionPolicy: sandbox`); **NÃO migrar `tools:`** (nomes legados funcionam sem *hang* e com menor latência/tokens no smoke test).
+- **Gatilho de revisão:** atualização do `agy` além de `1.6.4` que altere o mapeamento de `tools:` legados ou o schema de `agent.md`; suporte nativo do CLI `agy` a teto financeiro/telemetria USD por sessão para viabilizar Camada 2 E2E em modo `fail_closed`; ou nova família `gemini-helium-*`.

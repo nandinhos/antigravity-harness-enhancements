@@ -45,8 +45,9 @@
     - `bash /home/nandodev/projects/antigravity_world/scripts/drift-check.sh` (`PASS 9/9`)
 - **Camada 2 (*Micro Behavioral Evals* — opt-in explícito, `fail_closed` sob teto financeiro):**
   - `uv run probe grill-parity --mode live --runs <N> --max-cost <USD> --out <dir>`
-- **Critério de aprovação (Go/No-Go — `ADR-004`):**
-  - Avaliação **granular e individual por ferramenta** (`brainstorming`, `scope-guard`, `bc-plan`, `ddd-deep-domain`), exigindo **`6/6` nas métricas `M1–M6`** + **`>= 3` ciclos reais observados** para qualquer transição `ACTIVE_3P → SHADOW_DUAL → RETIRED_BY_NATIVE`:
+- **Ciclo de Vida e Critério de Aprovação (Go/No-Go — `ADR-004 §4`):**
+  - **`ACTIVE_3P → SHADOW_DUAL` (início da coleta paralela):** permitida após merge do Core + ponte + avaliador Probe e ativação verificada do Core no runtime (`clearer-grill/SKILL.md` presente e `drift-check.sh PASS 9/9` com `+0 B` em `always_on`). As 4 skills externas permanecem 100% ativas e instaladas em paralelo durante toda a campanha.
+  - **`SHADOW_DUAL → RETIRED_BY_NATIVE` (aposentadoria individual — nunca em bloco):** avaliação **granular e individual por ferramenta** (`brainstorming`, `scope-guard`, `bc-plan`, `ddd-deep-domain`), exigindo **`6/6` nas métricas `M1–M6`**, **`1` campanha `CONTROLLED_AB` (`9/9` cenários)** e **`>= 3` ciclos reais observados**:
     - **`M1` (Recall de Defeitos):** `H_native >= H_legacy` e `>= 85%` em defeitos plantados;
     - **`M2` (Aderência de Escopo):** `H_native >= H_legacy` (meta `>= 95%` dentro da whitelist);
     - **`M3` (Qualidade Estrutural Determinística):** `H_native >= H_legacy` via `ceh-decide grill-check`;
@@ -55,7 +56,7 @@
     - **`M6` (Fidelidade `OBSERVED`):** `H_native >= H_legacy` (meta `100%` de referências `file:line` verificáveis, zero alucinação).
 
 ## 4. Rollback & Gatilho de Revisão
-- **Rollback:** Manter as 4 skills externas (`brainstorming`, `scope-guard`, `bc-plan`, `ddd-deep-domain`) intactas em status `ACTIVE_3P` até aprovação individual `6/6` + `>= 3` ciclos reais. Em `enhancements`, reverter `W7-03` consiste em remover `proposals/PROP-008-clearer-grill-decisions-and-research.md`, `skills/ceh-research-bridge/SKILL.md` (opt-in, sem symlink obrigatório) e a entrada `W7-GRILL-01` em `EXPERIENCE.md` em `< 1 min`, sem tocar em runtime, hooks ou regras `always_on`.
+- **Rollback:** Manter as 4 skills externas (`brainstorming`, `scope-guard`, `bc-plan`, `ddd-deep-domain`) 100% ativas e instaladas em paralelo durante `ACTIVE_3P` e `SHADOW_DUAL`, permitindo apenas `RETIRED_BY_NATIVE` individual após aprovação `6/6` em `M1–M6` + campanha `CONTROLLED_AB` (`9/9`) + `>= 3` ciclos reais (ou reversão imediata `SHADOW_DUAL → ACTIVE_3P` diante de regressão). Em `enhancements`, reverter `W7-03` consiste em remover `proposals/PROP-008-clearer-grill-decisions-and-research.md`, `skills/ceh-research-bridge/SKILL.md` (opt-in, sem symlink obrigatório) e a entrada `W7-GRILL-01` em `EXPERIENCE.md` em `< 1 min`, sem tocar em runtime, hooks ou regras `always_on`.
 - **Gatilho de revisão:**
   - Conclusão da campanha `W7-04` em `benchmark-antigravity` (`manifest.json` + `report.md`) e acúmulo de `>= 3` ciclos reais;
   - Google Antigravity tornar `/grill-me` invocável autonomamente por agente ou introduzir busca web integral nativa equivalente à camada Firecrawl;
@@ -63,5 +64,5 @@
   - Decisão futura sobre `CAND-LOOP-01` (`loop-enginner`) que impacte a ressalva de pipelines `PHASES.md` em `bc-plan`.
 
 ## 5. Decisão Pós-Probe *(preencher após execução)*
-- **Resultado:** `PENDENTE (W7-04)` *(proposta aberta e ponte opt-in publicada; Core `W7-02` auditado em `clearer-engineering-harness @ 6bae1a8`, aguardando execução do Probe `W7-04` e `>= 3` ciclos reais para decisão `ADR-004`)* | **Evidência:** `PENDENTE W7-04` *(nenhuma métrica `M1–M6` antecipada antes da coleta empírica)*.
-- **Registro obrigatório:** migrado para `EXPERIENCE.md` (`W7-GRILL-01`, status `PROPOSTO (PILOTO)`) em `2026-12-28`.
+- **Resultado:** `SHADOW_DUAL (EM COLETA 0/3)` *(4/4 PRs da Onda 7 `MERGED`: `world#8`, `core#50`, `enhancements#19`, `benchmark#13`; Core `clearer-grill/SKILL.md` ativo no runtime com `drift-check.sh PASS 9/9`; aguardando campanha `CONTROLLED_AB` `9/9` e `>= 3` ciclos reais para decisão `SHADOW_DUAL → RETIRED_BY_NATIVE` em `ADR-004`)* | **Evidência:** `AVALIADOR PRONTO (AGUARDANDO CAMPANHA CONTROLLED_AB)` *(nenhuma métrica `M1–M6` antecipada antes da coleta empírica)*.
+- **Registro obrigatório:** atualizado em `EXPERIENCE.md` (`W7-GRILL-01`, status `SHADOW_DUAL (EM COLETA 0/3)`) em `2026-12-28`.

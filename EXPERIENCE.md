@@ -20,7 +20,7 @@ Registro canônico de hipóteses, evidências empíricas (`OBSERVED`), decisões
 | **W5-HELIUM-01** | `guardrails` / `tool use` | `gemini-helium-high` | `PROMOVIDO` | 2026-12-21 (`PROP-005`) |
 | **W5-DEC2-01** | `verification` / `planning` | `gemini-decision-2` *(Core)* | `PILOTO (CORE ATIVO)` | 2026-12-21 (`PROP-006`) |
 | **W6-HELIUM-SUBAGENTS** | `subagents` / `execution environment` | `gemini-helium-high` / `agy 1.6.4` | `PARTIAL_COMPOSE` | 2026-12-24 (`PROP-007`) |
-| **W7-GRILL-01** | `planning` / `verification` | `gemini-decision-2` *(Core `6bae1a8`)* · Probe `PENDENTE W7-04` | `PROPOSTO (PILOTO)` | 2026-12-28 (`PROP-008`) |
+| **W7-GRILL-01** | `planning` / `verification` | `gemini-decision-2` *(Core `e0e3b59`, merge `b6953d2`, PR #50 `MERGED`)* · Probe `40212ce` / PR #13 `MERGED` | `SHADOW_DUAL (EM COLETA 0/3)` | 2026-12-28 (`PROP-008`) |
 
 ---
 
@@ -171,19 +171,22 @@ Registro canônico de hipóteses, evidências empíricas (`OBSERVED`), decisões
 - **ID:** `W7-GRILL-01`
 - **Hipótese:** Combinar a camada nativa *invariant* no Core (`clearer-grill` + `ceh-decide route` enriquecido + `ceh-decide grill-check`) com a ponte operacional *domain-specific* opt-in em `enhancements` (`skills/ceh-research-bridge/SKILL.md`) iguala ou supera (`6/6` nas métricas `M1–M6` de `ADR-004`) individualmente as 4 skills externas (`brainstorming`, `scope-guard`, `bc-plan`, `ddd-deep-domain`), reduzindo tokens de `Customizations` e planejamento (`<= 0.90 × H_legacy`) com `+0 B` em `always_on`.
 - **Componente *Harness²*:** `planning` / `verification` (`proposals/PROP-008-clearer-grill-decisions-and-research.md`, `skills/ceh-research-bridge/SKILL.md`; Core implementado separadamente em `W7-02`).
-- **Modelo/Versão testado:** `gemini-decision-2` *(motor System One no Core `ceh_decisions.py`; campanha Probe A/B `H_legacy` vs `H_native` `PENDENTE W7-04`)*.
+- **Modelo/Versão testado:** `gemini-decision-2` *(motor System One no Core `ceh_decisions.py`; avaliador Probe A/B `H_legacy` vs `H_native` pronto via `benchmark#13`, aguardando campanha `CONTROLLED_AB`)*.
 - **Evidência/Resultado (`OBSERVED`):**
-  - **Core (`W7-02` — `clearer-engineering-harness`, branch `feat/onda-7-clearer-grill @ 6bae1a8`):** commit `feat (grill): adicionar skill clearer-grill e evoluir ceh-decide` (`5` arquivos, `+836/-12`, `clearer-grill/SKILL.md` com `101` linhas), `31/31 unittest`, `78/78 run-all-tests.sh`, `5/5 evals/run.sh`, `LIVE_API grill-check SPEC_READY` em `510.8 ms`, `+0 B` em `rules/`.
-  - **Enhancements (`W7-03` — `antigravity-harness-enhancements`):** `proposals/PROP-008-clearer-grill-decisions-and-research.md` aberta e ponte opt-in `skills/ceh-research-bridge/SKILL.md` publicada com `+0 B` em `always_on` (`rules/guardrails-safety.md` mantido em `988 B`), zero acoplamento em `hooks/hooks_dispatcher.py` e `bootstrap-workstation.sh` inalterado.
-  - **Probe A/B (`benchmark-antigravity` — `W7-04`):** **`PENDENTE W7-04`** — métricas `M1–M6` ainda não medidas; nenhuma estimativa numérica é registrada antes da execução controlada sobre o corpus held-out de `9` cenários (`3 MEDIUM`, `3 HIGH`, `3 Adversariais`).
+  - **Onda 7 — 4/4 PRs `MERGED` (`0` PRs abertos):**
+    - **Contrato Pai (`W7-01` — `antigravity_world`):** `world#8 @ 21aa88f → main @ 8e9b63b` (`2026-12-28T04:49Z`, `MERGED`).
+    - **Core (`W7-02` — `clearer-engineering-harness`):** `core#50 @ e0e3b59 → dev @ b6953d2` (`2026-12-28T10:49Z`, `MERGED`, `clearer-grill` + evolução `ceh-decide`, `31/31 unittest`, `78/78 run-all-tests.sh`, `5/5 evals/run.sh`, `LIVE_API grill-check SPEC_READY` em `510.8 ms`, `+0 B` em `rules/`).
+    - **Enhancements (`W7-03` — `antigravity-harness-enhancements`):** `enhancements#19 @ 5bc31db → dev @ 51872e6` (`2026-12-28T04:21Z`, `MERGED`; `proposals/PROP-008-clearer-grill-decisions-and-research.md` e ponte opt-in `skills/ceh-research-bridge/SKILL.md` com `+0 B` em `always_on`, `rules/guardrails-safety.md` em `988 B`, `hooks/hooks_dispatcher.py` e `bootstrap-workstation.sh` inalterados).
+    - **Probe A/B (`W7-04` — `benchmark-antigravity`):** `benchmark#13 @ 40212ce → dev @ 50e79d2` (`2026-12-28T11:50Z`, `MERGED`, CI `2/2 SUCCESS`, Codex `has_any_findings: false`). Avaliador pronto; **nenhuma métrica `M1–M6` de campanha `CONTROLLED_AB` real foi coletada ainda** (`0 / >= 3` ciclos reais).
+  - **Ativação no runtime (`OBSERVED`):** `~/.gemini/config/plugins/clearer-engineering/skills/clearer-grill/SKILL.md` presente (`8.241 B`); `drift-check.sh` → `PASS 9/9`, `always_on = 5.466 / 22.000 B` (`Core = 4.478 B`, `Enhancements = 988 B`, `guardrails-safety sync: true`).
 - **Rastreamento Granular `ADR-004` (`ACTIVE_3P → SHADOW_DUAL → RETIRED_BY_NATIVE`):**
 
 | Ferramenta Externa | Caminho Local | Estado `ADR-004` | Probe `M1–M6` | Ciclos Reais | Critério de Promoção / Ressalvas & Gatilho de Reversão |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| **`brainstorming`** | `~/.agents/skills/brainstorming` | `ACTIVE_3P` | `PENDENTE W7-04` | `0 / >= 3` | Exige `6/6` em `M1–M6` + `>= 3` ciclos reais; reverter para `ACTIVE_3P` se `M1 < 85%` ou aumento de retrabalho (`M4`) após transição. |
-| **`scope-guard`** | `~/.agents/skills/scope-guard` | `ACTIVE_3P` | `PENDENTE W7-04` | `0 / >= 3` | Exige `6/6` em `M1–M6` + `>= 3` ciclos reais (foco `M2 >= 95%` de whitelist); reverter para `ACTIVE_3P` se ocorrer violação de escopo ou regressão em `M2`/`M4`. |
-| **`bc-plan`** | `~/.gemini/config/skills/bc-plan` | `ACTIVE_3P` | `PENDENTE W7-04` | `0 / >= 3` | Exige `6/6` em `M1–M6` + `>= 3` ciclos reais em especificação/clarifier; **ressalva:** preservado para pipelines `PHASES.md` / `ralph-control` enquanto `CAND-LOOP-01` estiver aberto; reverter para `ACTIVE_3P` diante de regressão em `M1–M4` ou quebra em fluxos multi-fase. |
-| **`ddd-deep-domain`** | `~/.gemini/config/skills/ddd-deep-domain` | `ACTIVE_3P` | `PENDENTE W7-04` | `0 / >= 3` | Exige `6/6` em `M1–M6` + `>= 3` ciclos reais em cenários `HIGH` com `INVARIANTS`; reverter para `ACTIVE_3P` se houver perda de captura de invariantes de domínio em cenários stateful (`M1`/`M3`). |
+| **`brainstorming`** | `~/.agents/skills/brainstorming` | `SHADOW_DUAL` | `AVALIADOR PRONTO (AGUARDANDO CAMPANHA CONTROLLED_AB)` | `0 / >= 3` | Exige `6/6` em `M1–M6` + `>= 3` ciclos reais; reverter para `ACTIVE_3P` se `M1 < 85%` ou aumento de retrabalho (`M4`) após transição. |
+| **`scope-guard`** | `~/.agents/skills/scope-guard` | `SHADOW_DUAL` | `AVALIADOR PRONTO (AGUARDANDO CAMPANHA CONTROLLED_AB)` | `0 / >= 3` | Exige `6/6` em `M1–M6` + `>= 3` ciclos reais (foco `M2 >= 95%` de whitelist); reverter para `ACTIVE_3P` se ocorrer violação de escopo ou regressão em `M2`/`M4`. |
+| **`bc-plan`** | `~/.gemini/config/skills/bc-plan` | `SHADOW_DUAL` | `AVALIADOR PRONTO (AGUARDANDO CAMPANHA CONTROLLED_AB)` | `0 / >= 3` | Exige `6/6` em `M1–M6` + `>= 3` ciclos reais em especificação/clarifier; **ressalva:** preservado para pipelines `PHASES.md` / `ralph-control` enquanto `CAND-LOOP-01` estiver aberto; reverter para `ACTIVE_3P` diante de regressão em `M1–M4` ou quebra em fluxos multi-fase. |
+| **`ddd-deep-domain`** | `~/.gemini/config/skills/ddd-deep-domain` | `SHADOW_DUAL` | `AVALIADOR PRONTO (AGUARDANDO CAMPANHA CONTROLLED_AB)` | `0 / >= 3` | Exige `6/6` em `M1–M6` + `>= 3` ciclos reais em cenários `HIGH` com `INVARIANTS`; reverter para `ACTIVE_3P` se houver perda de captura de invariantes de domínio em cenários stateful (`M1`/`M3`). |
 
 - **Critérios Obrigatórios `M1–M6` (`ADR-004`, aprovação binária `6/6` individual por ferramenta — proibido remover em bloco):**
   - `M1` (Recall de Defeitos): `H_native >= H_legacy` e `>= 85%` em defeitos plantados.
@@ -192,5 +195,5 @@ Registro canônico de hipóteses, evidências empíricas (`OBSERVED`), decisões
   - `M4` (Taxa de Retrabalho / Regressão): `H_native <= H_legacy`.
   - `M5` (Eficiência de Contexto & Custo): `always_on <= 22.000 B` (`+0 B`), redução líquida em `Customizations` (`drift-check.sh [9/9]`) e tokens de planejamento `<= 0.90 × H_legacy` (ou neutro com ganho comprovado em `M1–M4`).
   - `M6` (Fidelidade `OBSERVED`): `H_native >= H_legacy` (meta `100%` de referências `file:line` verificáveis, zero alucinação).
-- **Status:** `PROPOSTO (PILOTO)` — as 4 skills externas permanecem intactas em `ACTIVE_3P` até aprovação individual `6/6` no Probe (`W7-04`) + `>= 3` ciclos reais.
+- **Status:** `SHADOW_DUAL (EM COLETA 0/3)` — as 4 skills externas permanecem 100% ativas em paralelo até aprovação individual `6/6` em `M1–M6` + campanha `CONTROLLED_AB` (`9/9`) + `>= 3` ciclos reais.
 - **Gatilho de revisão:** conclusão da campanha `W7-04` em `benchmark-antigravity` + `>= 3` ciclos reais; Google Antigravity tornar `/grill-me` invocável por agente ou oferecer busca web integral nativa; mudança no contrato de feedback/reembolso do Firecrawl; ou veredito de `CAND-LOOP-01` (`loop-enginner`) sobre `PHASES.md`.

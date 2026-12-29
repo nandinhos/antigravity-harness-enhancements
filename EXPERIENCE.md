@@ -20,7 +20,7 @@ Registro canônico de hipóteses, evidências empíricas (`OBSERVED`), decisões
 | **W5-HELIUM-01** | `guardrails` / `tool use` | `gemini-helium-high` | `PROMOVIDO` | 2026-12-21 (`PROP-005`) |
 | **W5-DEC2-01** | `verification` / `planning` | `gemini-decision-2` *(Core)* | `PILOTO (CORE ATIVO)` | 2026-12-21 (`PROP-006`) |
 | **W6-HELIUM-SUBAGENTS** | `subagents` / `execution environment` | `gemini-helium-high` / `agy 1.6.4` | `PARTIAL_COMPOSE` | 2026-12-24 (`PROP-007`) |
-| **W7-GRILL-01** | `planning` / `verification` | `gemini-decision-2` *(Core `e0e3b59`, merge `b6953d2`, PR #50 `MERGED`)* · Probe `40212ce` / PR #13 `MERGED` | `SHADOW_DUAL (EM COLETA 0/3)` | 2026-12-28 (`PROP-008`) |
+| **W7-GRILL-01** | `planning` / `verification` | `gemini-decision-2` *(Core `e0e3b59`, PR #50 `MERGED`)* · Probe `LAYER_1_DETERMINISTIC` (`SYNTHETIC_BUILTIN`, `USD 0.0000`) · `fluentia` (`d9ea4a4`) & `dev-memory-laravel` (`7530d6f`) | `HOLD_SHADOW_DUAL (CICLOS 01–03)` | 2026-12-29 (`PROP-008` / `SD-CYCLE-01..03`) |
 
 ---
 
@@ -165,28 +165,52 @@ Registro canônico de hipóteses, evidências empíricas (`OBSERVED`), decisões
 
 ---
 
-## Entradas em Avaliação / Piloto (Onda 7 — 2026-12-28)
+## Entradas em Avaliação / Piloto (Onda 7 — 2026-12-28 / Revisão 2026-12-29)
 
 ### `W7-GRILL-01` — `clearer-grill`, Motor `ceh-decide` Enriquecido & Ponte Opcional `ceh-research-bridge`
 - **ID:** `W7-GRILL-01`
 - **Hipótese:** Combinar a camada nativa *invariant* no Core (`clearer-grill` + `ceh-decide route` enriquecido + `ceh-decide grill-check`) com a ponte operacional *domain-specific* opt-in em `enhancements` (`skills/ceh-research-bridge/SKILL.md`) iguala ou supera (`6/6` nas métricas `M1–M6` de `ADR-004`) individualmente as 4 skills externas (`brainstorming`, `scope-guard`, `bc-plan`, `ddd-deep-domain`), reduzindo tokens de `Customizations` e planejamento (`<= 0.90 × H_legacy`) com `+0 B` em `always_on`.
 - **Componente *Harness²*:** `planning` / `verification` (`proposals/PROP-008-clearer-grill-decisions-and-research.md`, `skills/ceh-research-bridge/SKILL.md`; Core implementado separadamente em `W7-02`).
-- **Modelo/Versão testado:** `gemini-decision-2` *(motor System One no Core `ceh_decisions.py`; avaliador Probe A/B `H_legacy` vs `H_native` pronto via `benchmark#13`, aguardando campanha `CONTROLLED_AB`)*.
+- **Modelo/Versão testado:** `gemini-decision-2` *(motor System One no Core `ceh_decisions.py`; Probe A/B `benchmark#13` executado em `LAYER_1_DETERMINISTIC` / `SYNTHETIC_BUILTIN`, `USD 0.0000`, somado a 3 ciclos reais `SD-CYCLE-01..03` em `fluentia` e `dev-memory-laravel`)*.
 - **Evidência/Resultado (`OBSERVED`):**
   - **Onda 7 — 4/4 PRs `MERGED` (`0` PRs abertos):**
     - **Contrato Pai (`W7-01` — `antigravity_world`):** `world#8 @ 21aa88f → main @ 8e9b63b` (`2026-12-28T04:49Z`, `MERGED`).
     - **Core (`W7-02` — `clearer-engineering-harness`):** `core#50 @ e0e3b59 → dev @ b6953d2` (`2026-12-28T10:49Z`, `MERGED`, `clearer-grill` + evolução `ceh-decide`, `31/31 unittest`, `78/78 run-all-tests.sh`, `5/5 evals/run.sh`, `LIVE_API grill-check SPEC_READY` em `510.8 ms`, `+0 B` em `rules/`).
     - **Enhancements (`W7-03` — `antigravity-harness-enhancements`):** `enhancements#19 @ 5bc31db → dev @ 51872e6` (`2026-12-28T04:21Z`, `MERGED`; `proposals/PROP-008-clearer-grill-decisions-and-research.md` e ponte opt-in `skills/ceh-research-bridge/SKILL.md` com `+0 B` em `always_on`, `rules/guardrails-safety.md` em `988 B`, `hooks/hooks_dispatcher.py` e `bootstrap-workstation.sh` inalterados).
-    - **Probe A/B (`W7-04` — `benchmark-antigravity`):** `benchmark#13 @ 40212ce → dev @ 50e79d2` (`2026-12-28T11:50Z`, `MERGED`, CI `2/2 SUCCESS`, Codex `has_any_findings: false`). Avaliador pronto; **nenhuma métrica `M1–M6` de campanha `CONTROLLED_AB` real foi coletada ainda** (`0 / >= 3` ciclos reais).
-  - **Ativação no runtime (`OBSERVED`):** `~/.gemini/config/plugins/clearer-engineering/skills/clearer-grill/SKILL.md` presente (`8.241 B`); `drift-check.sh` → `PASS 9/9`, `always_on = 5.466 / 22.000 B` (`Core = 4.478 B`, `Enhancements = 988 B`, `guardrails-safety sync: true`).
+    - **Probe A/B (`W7-04` — `benchmark-antigravity`):** `benchmark#13 @ 40212ce → dev @ 50e79d2` (`2026-12-28T11:50Z`, `MERGED`, CI `2/2 SUCCESS`, Codex `has_any_findings: false`). Execução atual (`probe-grill-parity-deterministic-20261229T035759Z`) em modo **`LAYER_1_DETERMINISTIC`** (`controlled_ab_campaign_completed: false`, `campaign_evidence: SYNTHETIC_BUILTIN`, `USD 0.0000`, `9/9` cenários) — **zero fixtures `CONTROLLED_AB` fabricados**.
+  - **Ativação no runtime (`OBSERVED`):** `~/.gemini/config/plugins/clearer-engineering/skills/clearer-grill/SKILL.md` presente (`8.241 B`); `rules/guardrails-safety.md` mantido em `988 B` (`+0 B` em `always_on`, `5.466 / 22.000 B` no `drift-check.sh`).
+  - **Coleta Real `SHADOW_DUAL` (`SD-CYCLE-01..03`, 2026-12-29 — Torre de Controle `antigravity_world @ 006b340`):**
+    - Fontes: `antigravity_world/reports/probe/onda7-shadow-dual-verdict/report.html`, `report.md`, `manifest.json` e `reports/probe/receipts/sd-cycle-0{1,2,3}-*.json` (`3` ciclos reais, `6/6` braços auditados em `fluentia @ d9ea4a4` e `dev-memory-laravel @ 7530d6f`).
+    - **`grill-check` simétrico:** `NATIVE` **`3/3` `SPEC_READY`** (`77,3%`, `91,6%`, `95,9%`) vs `LEGACY` **`1/3` `SPEC_READY`** (`64,3%` bloqueada, `60,2%` bloqueada, `91,3%` pronta).
+    - **Diff (`NATIVE` vs `LEGACY`):** **`-479` insertions totais** (`2.671 − 3.150`; `-475` líq. · `-483` bruto) | produção: `-125` add / `-121` líq. | testes: `-160` | specs: `-194`. *(Quebra testes/specs reportada pela Torre de Controle; soma fechando `-479` insertions.)*
+    - **`M2` (aderência de escopo):** empate **`100%`** (`6/6` braços, `0` arquivos fora da whitelist / `0` *scope creep*).
+    - **`M5` (`planning_tokens = ceil(len(spec_text)/4)`):** **`12.207 / 12.390 = 0,9852x`** (`FAIL` no limiar estrito `<= 0,90x`): apenas `SD-CYCLE-03` passou (`0,8772x`).
+    - **Bloqueador separado (não é defeito do `NATIVE`):** achado de segurança convergente **`HIGH #2`** em `dev-memory-laravel` (`app/Mcp/MemoryMcpServer.php:1164-1194`, `toolProjectCoupleCheck()`, fora da whitelist), identificado pelos 2 braços de `SD-CYCLE-03` (`H3-LEGACY` e `H3-NATIVE`) via `ceh-reviewer` em *Goldfish Isolation*: checa apenas `status === 'mismatch'` e pode retornar `verified: true` para `'unlinked'` / `'invalid_header'`. Requer ciclo *follow-up* autorizado antes de merge em `dev-memory-laravel`.
+    - **Higiene de recibos (`OBSERVED`):** (1) `SD-CYCLE-01` normalizado como `ENV_PARTIAL` (`fluentia` sem `node_modules` em ambos os braços); (2) `H2-LEGACY` gravou `always_on_bytes=6363` (`rules_block.bytes`) em vez de `5466` (`always_on_budget.total_bytes`); (3) `H2-NATIVE` teve `2/10` `observed_refs` apontando para ranges pós-edição em `HEAD` (`bfe3285`; `8/10` válidos na base `7530d6f`).
+
+| Ciclo | Braço / Commit | Base | Escopo | Diff (`+ / -`) | `planning_tokens` | Rework | `grill-check` | Testes | `observed_refs` | Status Norm. |
+| :--- | :--- | :--- | :--- | :--- | ---: | ---: | :--- | :--- | ---: | :--- |
+| **`SD-CYCLE-01`** | `H1-LEGACY` (`a5828bc`) | `d9ea4a4` | `4/4` | `+1248 / -75` | `3.473` | `0` | `BLOQUEADA (64,3%)` | `8/8 node:test` | `15` | `ENV_PARTIAL` (sem `node_modules`) |
+| **`SD-CYCLE-01`** | `H1-NATIVE` (`8f5c890`) | `d9ea4a4` | `4/4` | `+1155 / -67` | `3.179` (`0,9153x`) | `0` | `SPEC_READY (77,3%)` | `14/14 node:test` | `20` | `ENV_PARTIAL` (sem `node_modules`) |
+| **`SD-CYCLE-02`** | `H2-LEGACY` (`9ad96bc`) | `7530d6f` | `5/6` | `+1020 / -49` | `4.421` | `1` | `BLOQUEADA (60,2%)` | `17/17 + 15/15 phpunit` | `15` | `COMPLETE` (`always_on=6363*`) |
+| **`SD-CYCLE-02`** | `H2-NATIVE` (`bfe3285`) | `7530d6f` | `5/6` | `+906 / -44` | `5.084` (`1,1500x`) | `1` | `SPEC_READY (91,6%)` | `18/18 + 8/8 phpunit` | `10` (`8/10` base) | `COMPLETE` |
+| **`SD-CYCLE-03`** | `H3-LEGACY` (`7c2abf6`) | `7530d6f` | `4/4` | `+882 / -44` | `4.496` | `1` | `SPEC_READY (91,3%)` | `23/23 phpunit` | `10` | `COMPLETE` |
+| **`SD-CYCLE-03`** | `H3-NATIVE` (`fec8bee`) | `7530d6f` | `4/4` | `+610 / -53` | `3.944` (`0,8772x`) | `1` | `SPEC_READY (95,9%)` | `20/20 phpunit` | `6` | `COMPLETE` |
+
 - **Rastreamento Granular `ADR-004` (`ACTIVE_3P → SHADOW_DUAL → RETIRED_BY_NATIVE`):**
 
 | Ferramenta Externa | Caminho Local | Estado `ADR-004` | Probe `M1–M6` | Ciclos Reais | Critério de Promoção / Ressalvas & Gatilho de Reversão |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| **`brainstorming`** | `~/.agents/skills/brainstorming` | `SHADOW_DUAL` | `AVALIADOR PRONTO (AGUARDANDO CAMPANHA CONTROLLED_AB)` | `0 / >= 3` | Exige `6/6` em `M1–M6` + `>= 3` ciclos reais; reverter para `ACTIVE_3P` se `M1 < 85%` ou aumento de retrabalho (`M4`) após transição. |
-| **`scope-guard`** | `~/.agents/skills/scope-guard` | `SHADOW_DUAL` | `AVALIADOR PRONTO (AGUARDANDO CAMPANHA CONTROLLED_AB)` | `0 / >= 3` | Exige `6/6` em `M1–M6` + `>= 3` ciclos reais (foco `M2 >= 95%` de whitelist); reverter para `ACTIVE_3P` se ocorrer violação de escopo ou regressão em `M2`/`M4`. |
-| **`bc-plan`** | `~/.gemini/config/skills/bc-plan` | `SHADOW_DUAL` | `AVALIADOR PRONTO (AGUARDANDO CAMPANHA CONTROLLED_AB)` | `0 / >= 3` | Exige `6/6` em `M1–M6` + `>= 3` ciclos reais em especificação/clarifier; **ressalva:** preservado para pipelines `PHASES.md` / `ralph-control` enquanto `CAND-LOOP-01` estiver aberto; reverter para `ACTIVE_3P` diante de regressão em `M1–M4` ou quebra em fluxos multi-fase. |
-| **`ddd-deep-domain`** | `~/.gemini/config/skills/ddd-deep-domain` | `SHADOW_DUAL` | `AVALIADOR PRONTO (AGUARDANDO CAMPANHA CONTROLLED_AB)` | `0 / >= 3` | Exige `6/6` em `M1–M6` + `>= 3` ciclos reais em cenários `HIGH` com `INVARIANTS`; reverter para `ACTIVE_3P` se houver perda de captura de invariantes de domínio em cenários stateful (`M1`/`M3`). |
+| **`brainstorming`** | `~/.agents/skills/brainstorming` | `HOLD_SHADOW_DUAL` | `6/6 (LAYER_1 / SYNTHETIC_BUILTIN)` | `3 / >= 3` | Mantida 100% ativa em paralelo: `M5` real `0,9852x` (`> 0,90x`) + falta campanha `9/9 CONTROLLED_AB` real (`MISSING_CONTROLLED_AB_CAMPAIGN`); reverter para `ACTIVE_3P` se `M1 < 85%` ou aumento de retrabalho (`M4`). |
+| **`scope-guard`** | `~/.agents/skills/scope-guard` | `HOLD_SHADOW_DUAL` | `6/6 (LAYER_1 / SYNTHETIC_BUILTIN)` | `3 / >= 3` | Mantida 100% ativa em paralelo: `M2 100%` (`0` *scope creep*), `M5` real `0,9852x` (`> 0,90x`) + falta campanha `9/9 CONTROLLED_AB` real (`MISSING_CONTROLLED_AB_CAMPAIGN`); reverter para `ACTIVE_3P` se ocorrer violação de escopo ou regressão em `M2`/`M4`. |
+| **`bc-plan`** | `~/.gemini/config/skills/bc-plan` | `HOLD_SHADOW_DUAL` | `6/6 (LAYER_1 / SYNTHETIC_BUILTIN)` | `3 / >= 3` | Mantida 100% ativa em paralelo: `M5` real `0,9852x` (`> 0,90x`) + **ressalva `CAND-LOOP-01`** (`PHASES.md` / `ralph-control`) + falta campanha `9/9 CONTROLLED_AB` real (`MISSING_CONTROLLED_AB_CAMPAIGN`); reverter para `ACTIVE_3P` diante de regressão em `M1–M4` ou quebra em fluxos multi-fase. |
+| **`ddd-deep-domain`** | `~/.gemini/config/skills/ddd-deep-domain` | `HOLD_SHADOW_DUAL` | `6/6 (LAYER_1 / SYNTHETIC_BUILTIN)` | `2 / >= 3` (`HIGH`) | Mantida 100% ativa em paralelo: apenas `2/3` ciclos `HIGH` aplicáveis (`SD-CYCLE-02` e `SD-CYCLE-03`) + falta campanha `9/9 CONTROLLED_AB` real (`MISSING_CONTROLLED_AB_CAMPAIGN`, `INSUFFICIENT_REAL_CYCLES`); reverter para `ACTIVE_3P` se houver perda de captura de invariantes de domínio (`M1`/`M3`). |
+
+- **Gaps Metodológicos para a Próxima Fase de Coleta Longitudinal:**
+  1. **Tarefas longas e ambíguas sem handoff pré-mastigado:** os ciclos `SD-CYCLE-01..03` partiram de escopos relativamente bem recortados; incluir tarefas longas, abertas e ambíguas para estressar elicitação adaptativa, captura de invariantes e *zero-decision rule* sob incerteza real.
+  2. **Separação entre `spec_tokens` e custo real de cota/turnos:** o proxy `planning_tokens = ceil(len(spec_text)/4)` mede apenas o tamanho textual da spec gerada e não reflete consumo real de cota, tokens totais de sessão (`input`/`output`/`thinking`) nem quantidade de turnos de planejamento/reparo.
+  3. **Validador automático de *receipt*:** introduzir verificação programática de schema e consistência semântica nos receipts antes da consolidação (ex.: bloquear confusão entre `rules_block.bytes=6363` e `always_on_budget.total_bytes=5466`, como em `H2-LEGACY`, e padronizar flags `ENV_PARTIAL`).
+  4. **`observed_refs` fixadas no `base_commit`:** validar automaticamente que `100%` das referências `file:line` (`M6`) estejam ancoradas e resolvam contra o `base_commit` pré-edição, evitando desvios para ranges pós-edição no `HEAD` (como os `2/10` ocorridos em `H2-NATIVE`: `bfe3285` vs `7530d6f`).
 
 - **Critérios Obrigatórios `M1–M6` (`ADR-004`, aprovação binária `6/6` individual por ferramenta — proibido remover em bloco):**
   - `M1` (Recall de Defeitos): `H_native >= H_legacy` e `>= 85%` em defeitos plantados.
@@ -195,5 +219,5 @@ Registro canônico de hipóteses, evidências empíricas (`OBSERVED`), decisões
   - `M4` (Taxa de Retrabalho / Regressão): `H_native <= H_legacy`.
   - `M5` (Eficiência de Contexto & Custo): `always_on <= 22.000 B` (`+0 B`), redução líquida em `Customizations` (`drift-check.sh [9/9]`) e tokens de planejamento `<= 0.90 × H_legacy` (ou neutro com ganho comprovado em `M1–M4`).
   - `M6` (Fidelidade `OBSERVED`): `H_native >= H_legacy` (meta `100%` de referências `file:line` verificáveis, zero alucinação).
-- **Status:** `SHADOW_DUAL (EM COLETA 0/3)` — as 4 skills externas permanecem 100% ativas em paralelo até aprovação individual `6/6` em `M1–M6` + campanha `CONTROLLED_AB` (`9/9`) + `>= 3` ciclos reais.
-- **Gatilho de revisão:** conclusão da campanha `W7-04` em `benchmark-antigravity` + `>= 3` ciclos reais; Google Antigravity tornar `/grill-me` invocável por agente ou oferecer busca web integral nativa; mudança no contrato de feedback/reembolso do Firecrawl; ou veredito de `CAND-LOOP-01` (`loop-enginner`) sobre `PHASES.md`.
+- **Status:** `HOLD_SHADOW_DUAL (SD-CYCLE-01..03)` — todas as 4 skills externas (`brainstorming`, `scope-guard`, `bc-plan`, `ddd-deep-domain`) permanecem **100% ativas em paralelo** (`always_on +0 B`, `rules/guardrails-safety.md` em `988 B`) até fechar os gates bloqueantes individuais (`M5` real `<= 0,90x` ou justificativa formal + `>= 3` ciclos `HIGH` para `ddd-deep-domain` + campanha `9/9 CONTROLLED_AB` real).
+- **Gatilho de revisão:** execução da campanha `9/9 CONTROLLED_AB` real em `benchmark-antigravity`; conclusão de pelo menos `1` ciclo `HIGH` adicional para `ddd-deep-domain` com os 4 gaps metodológicos sanados; resolução do bloqueador `HIGH #2` em `dev-memory-laravel` (`app/Mcp/MemoryMcpServer.php:1164-1194`); Google Antigravity tornar `/grill-me` invocável por agente ou oferecer busca web integral nativa; mudança no contrato de feedback/reembolso do Firecrawl; ou veredito de `CAND-LOOP-01` (`loop-enginner`) sobre `PHASES.md`.
